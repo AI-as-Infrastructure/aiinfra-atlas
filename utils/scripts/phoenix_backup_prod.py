@@ -68,6 +68,9 @@ EXPORT_ANNOTATIONS = os.getenv("PHOENIX_EXPORT_ANNOTATIONS", "true").lower() == 
 EXPORT_DATASETS = os.getenv("PHOENIX_EXPORT_DATASETS", "true").lower() == "true"
 EXPORT_CSV = os.getenv("PHOENIX_EXPORT_CSV", "true").lower() == "true"
 
+# Phoenix client defaults to 1000 rows and does not paginate; a full export needs an explicit cap.
+EXPORT_LIMIT = 1_000_000
+
 
 # --- Annotation name filters (optional) ---
 def _csv_list(env_name: str) -> Optional[list[str]]:
@@ -162,11 +165,12 @@ def export_project(client: "Client", project: str, out_dir: Path) -> None:
     if hasattr(client, "spans") and hasattr(client.spans, "get_spans_dataframe"):
         spans_df = client.spans.get_spans_dataframe(
             project_identifier=project,
+            limit=EXPORT_LIMIT,
             timeout=300,
         )
     elif hasattr(client, "get_spans_dataframe"):
         # Older client fallback
-        spans_df = client.get_spans_dataframe(project_name=project, timeout=300)
+        spans_df = client.get_spans_dataframe(project_name=project, limit=EXPORT_LIMIT, timeout=300)
     else:
         print(f"[{project}] ERROR: Client does not support spans export.", file=sys.stderr)
         return
@@ -176,6 +180,8 @@ def export_project(client: "Client", project: str, out_dir: Path) -> None:
         return
 
     print(f"[{project}] Spans shape: {spans_df.shape}")
+    if len(spans_df) >= EXPORT_LIMIT:
+        print(f"[{project}] WARNING: export hit EXPORT_LIMIT ({EXPORT_LIMIT}); backup is truncated.", file=sys.stderr)
 
     # --- (B) Fetch and merge annotations into spans ---
     if EXPORT_ANNOTATIONS:
@@ -186,7 +192,7 @@ def export_project(client: "Client", project: str, out_dir: Path) -> None:
                 project_identifier=project,
                 include_annotation_names=INCLUDE_NAMES,  # None → include all names
                 exclude_annotation_names=EXCLUDE_NAMES,  # None → do NOT exclude "note"
-                limit=10_000,
+                limit=EXPORT_LIMIT,
                 timeout=300,
             )
         elif hasattr(client, "get_span_annotations"):
