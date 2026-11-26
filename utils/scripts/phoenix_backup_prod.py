@@ -68,7 +68,7 @@ EXPORT_ANNOTATIONS = os.getenv("PHOENIX_EXPORT_ANNOTATIONS", "true").lower() == 
 EXPORT_DATASETS = os.getenv("PHOENIX_EXPORT_DATASETS", "true").lower() == "true"
 EXPORT_CSV = os.getenv("PHOENIX_EXPORT_CSV", "true").lower() == "true"
 
-# Phoenix client defaults to 1000 rows and does not paginate; a full export needs an explicit cap.
+# Phoenix spans export defaults to 1000 rows and does not paginate; a full export needs an explicit cap.
 EXPORT_LIMIT = 1_000_000
 
 
@@ -192,7 +192,7 @@ def export_project(client: "Client", project: str, out_dir: Path) -> None:
                 project_identifier=project,
                 include_annotation_names=INCLUDE_NAMES,  # None → include all names
                 exclude_annotation_names=EXCLUDE_NAMES,  # None → do NOT exclude "note"
-                limit=EXPORT_LIMIT,
+                limit=10_000,  # per request; Phoenix rejects larger (422)
                 timeout=300,
             )
         elif hasattr(client, "get_span_annotations"):
