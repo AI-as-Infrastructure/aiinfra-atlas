@@ -14,7 +14,8 @@
 						</div>
 						
 						<div class="content">
-							<div v-html="renderMarkdown(message.content)"></div>
+							<!-- In-text [n] citations link to the numbered citation list below -->
+							<div v-html="renderMarkdown(message.content, message.citations)" @click="onCitationRefClick($event, message)"></div>
 						</div>
 						
 						<!-- Citations only show if not a clarification question -->
@@ -27,12 +28,13 @@
 									@mouseenter="showCitationCard(citation, $event)"
 									@mouseleave="scheduleHideCitationCard"
 								>
-									<a 
-										href="#" 
-										@click.prevent="showCitationModal(citation)" 
+									<a
+										href="#"
+										@click.prevent="showCitationModal(citation, cIndex + 1)"
 										class="citation-link"
+										:id="'cite-' + message.message_id + '-' + (cIndex + 1)"
 									>
-										{{ getCitationLabel(citation) }}
+										<span class="citation-number">[{{ cIndex + 1 }}]</span> {{ getCitationLabel(citation) }}
 									</a>
 									<div v-if="hoveredCitation === citation" class="citation-tooltip" :class="{ 'is-ready': citationCardReady }" :style="citationCardStyle">
 										<div class="citation-tooltip-content">
@@ -96,7 +98,7 @@
 			<div class="modal-background" style="background: #fff !important;" @click="selectedCitation = null"></div>
 			<div class="modal-card">
 				<header class="modal-card-head">
-					<p class="modal-card-title">Citation Details</p>
+					<p class="modal-card-title">Citation<span v-if="selectedCitationNumber"> [{{ selectedCitationNumber }}]</span></p>
 					<button class="delete" aria-label="close" @click="selectedCitation = null"></button>
 				</header>
 				<section class="modal-card-body" v-if="selectedCitation">
@@ -160,7 +162,9 @@
 				</header>
 				<section class="modal-card-body">
 					<div v-for="(citation, index) in allCitations" :key="index" class="citation-item-full">
-						<!-- Metadata section first -->                        
+						<!-- Number matches the in-text [n] references and the citation list -->
+						<h4 class="title is-6 citation-full-number">[{{ index + 1 }}] {{ getCitationLabel(citation) }}</h4>
+						<!-- Metadata section first -->
 						<div class="citation-metadata-wrapper">
 							<div class="metadata-section">
 								<!-- Source URL with consistent styling as other metadata -->
@@ -352,9 +356,54 @@ marked.setOptions({
 })
 
 // Function to render markdown content (sanitized to prevent XSS)
-function renderMarkdown(content) {
+function renderMarkdown(content, citations = []) {
 	if (!content) return ''
-	return DOMPurify.sanitize(marked(content))
+	return DOMPurify.sanitize(linkCitationRefs(marked(content), citations || []))
+}
+
+// Turn IEEE-style in-text references ([3], [3][7], [3, 7], [3-5]) into links to
+// the numbered citations. Numbers with no matching citation are left as text.
+const CITE_REF_RE = /\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\]/g
+
+function expandCiteNumbers(group) {
+	const numbers = []
+	for (const part of group.split(',')) {
+		const range = part.split(/[–-]/).map(s => parseInt(s.trim(), 10))
+		if (range.length === 2 && range[1] >= range[0] && range[1] - range[0] <= 20) {
+			for (let n = range[0]; n <= range[1]; n++) numbers.push(n)
+		} else if (!Number.isNaN(range[0])) {
+			numbers.push(range[0])
+		}
+	}
+	return numbers
+}
+
+function escapeAttr(text) {
+	return String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function linkCitationRefs(html, citations) {
+	if (!citations.length) return html
+	return html.replace(CITE_REF_RE, (match, group) => {
+		const numbers = expandCiteNumbers(group)
+		if (!numbers.length || numbers.some(n => n < 1 || n > citations.length)) return match
+		return numbers.map(n => {
+			const c = citations[n - 1]
+			const snippet = truncateText(getCitationText(c), 160)
+			const title = escapeAttr(`[${n}] ${getCitationLabel(c)} — ${snippet}`)
+			return `<a href="#" class="cite-ref" data-cite="${n}" title="${title}">[${n}]</a>`
+		}).join('')
+	})
+}
+
+// Click on an in-text [n] opens that citation
+function onCitationRefClick(event, message) {
+	const link = event.target.closest('a.cite-ref')
+	if (!link) return
+	event.preventDefault()
+	const n = Number(link.dataset.cite)
+	const citation = message.citations?.[n - 1]
+	if (citation) showCitationModal(citation, n)
 }
 
 // Corpus configuration
@@ -406,9 +455,11 @@ function getCorpusUrlMessage(corpusId) {
 
 
 // Function to show citation modal
-function showCitationModal(citation) {
+function showCitationModal(citation, number = null) {
 	selectedCitation.value = citation
+	selectedCitationNumber.value = number
 }
+const selectedCitationNumber = ref(null)
 
 // Function to get the URL from a citation
 function getCitationUrl(citation) {
@@ -652,6 +703,25 @@ function onFeedbackWorkflowComplete(messageId) {
 	font-family: 'Times New Roman', Times, serif;
 	font-size: 0.9rem;
 	display: inline-block;
+}
+
+/* In-text [n] references inside the rendered answer (v-html, so :deep) */
+.content :deep(a.cite-ref) {
+	font-size: 0.78em;
+	vertical-align: super;
+	line-height: 0;
+	text-decoration: none;
+	color: #1a5276;
+	margin-left: 1px;
+	cursor: pointer;
+}
+.content :deep(a.cite-ref:hover) {
+	text-decoration: underline;
+}
+.citation-number {
+	font-variant-numeric: tabular-nums;
+	color: #1a5276;
+	margin-right: 0.15em;
 }
 
 .citation-link {
