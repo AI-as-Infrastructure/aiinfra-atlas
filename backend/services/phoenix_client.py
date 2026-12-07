@@ -18,6 +18,18 @@ from phoenix import Client
 
 logger = logging.getLogger(__name__)
 
+# Rows requested per span query. Phoenix returns newest first and defaults to
+# 1000; a result this long may be truncated, so it is refused rather than used.
+SPAN_QUERY_LIMIT = 10000
+
+
+def _require_complete(df, what: str) -> None:
+    if df is not None and len(df) >= SPAN_QUERY_LIMIT:
+        raise ValueError(
+            f"Phoenix returned {len(df)} {what} spans, the query limit; the result "
+            f"may be truncated, so the pool cannot be established"
+        )
+
 class PhoenixAPIClient:
     """Client for querying Phoenix API for inter-rater functionality."""
 
@@ -50,10 +62,11 @@ class PhoenixAPIClient:
     async def query_spans_for_inter_rating(
         self,
         exclude_user_id: str = None,
-        limit: int = 10,
+        limit: Optional[int] = 10,
         days_back: int = 30,
         include_citations: bool = True,
-        keep_author_id: bool = False
+        keep_author_id: bool = False,
+        since: Optional[datetime] = None,
     ) -> List[Dict[str, Any]]:
         """
         Query Phoenix for generation response spans eligible for inter-rating.
@@ -63,8 +76,10 @@ class PhoenixAPIClient:
 
         Args:
             exclude_user_id: User ID to exclude (don't show user their own sessions)
-            limit: Maximum number of sessions to return
+            limit: Maximum number of sessions to return; None for all
             days_back: How many days back to look for sessions
+            since: Start of the window, overriding days_back. A study pool is
+                   bounded by when it was seeded, not by its age
             include_citations: If False, skip REFERENCES span query (faster for counts)
             keep_author_id: Retain original_user_id so a shared pool can be
                             filtered per user by the caller
@@ -84,7 +99,7 @@ class PhoenixAPIClient:
 
         try:
             real_sessions = await self._query_phoenix_with_client(
-                exclude_user_id, limit, days_back, include_citations, keep_author_id
+                exclude_user_id, limit, days_back, include_citations, keep_author_id, since
             )
             if real_sessions:
                 logger.info(f"Retrieved {len(real_sessions)} sessions from Phoenix project '{self.project_name}'")
@@ -103,10 +118,11 @@ class PhoenixAPIClient:
     async def _query_phoenix_with_client(
         self,
         exclude_user_id: str = None,
-        limit: int = 10,
+        limit: Optional[int] = 10,
         days_back: int = 30,
         include_citations: bool = True,
-        keep_author_id: bool = False
+        keep_author_id: bool = False,
+        since: Optional[datetime] = None,
     ) -> List[Dict[str, Any]]:
         """
         Query Phoenix for generation response spans, then match against
@@ -120,9 +136,13 @@ class PhoenixAPIClient:
 
         # Calculate date range
         end_date = datetime.now()
-        start_date = end_date - timedelta(days=days_back)
+        if since is not None:
+            # Naive local time, matching end_date
+            start_date = since.astimezone().replace(tzinfo=None) if since.tzinfo else since
+        else:
+            start_date = end_date - timedelta(days=days_back)
 
-        logger.info(f"Querying Phoenix for project '{self.project_name}' (last {days_back} days)")
+        logger.info(f"Querying Phoenix for project '{self.project_name}' from {start_date:%Y-%m-%d %H:%M}")
 
         try:
             # Server-side filter: only fetch generation response LLM spans
@@ -133,8 +153,10 @@ class PhoenixAPIClient:
                 project_name=self.project_name,
                 start_time=start_date,
                 end_time=end_date,
+                limit=SPAN_QUERY_LIMIT,
                 timeout=30
             )
+            _require_complete(spans_df, "generation")
 
             if spans_df.empty:
                 logger.info("No generation response spans found in Phoenix")
@@ -233,7 +255,7 @@ class PhoenixAPIClient:
 
             # Sort by timestamp (most recent first) and limit
             feedback_spans.sort(key=lambda x: x['timestamp'], reverse=True)
-            result = feedback_spans[:limit]
+            result = feedback_spans if limit is None else feedback_spans[:limit]
 
             # Remove original_user_id before sending to frontend (privacy - used
             # only for filtering). Retained when the caller filters a shared pool.
@@ -259,8 +281,10 @@ class PhoenixAPIClient:
                 project_name=self.project_name,
                 start_time=start_date,
                 end_time=end_date,
+                limit=SPAN_QUERY_LIMIT,
                 timeout=30
             )
+            _require_complete(refs_df, "references")
             if refs_df is None or refs_df.empty:
                 return {}
 
@@ -282,6 +306,8 @@ class PhoenixAPIClient:
             logger.info(f"Built citations map for {len(citations_map)} qa_ids from REFERENCES spans")
             return citations_map
 
+        except ValueError:
+            raise  # truncated result: refuse rather than serve partial citations
         except Exception as e:
             logger.warning(f"Failed to fetch REFERENCES spans for citations: {e}")
             return {}

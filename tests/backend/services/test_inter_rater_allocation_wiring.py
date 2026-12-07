@@ -22,6 +22,7 @@ POOL_SIZE = 8
 N_RATERS = 4
 PER_USER = 4
 MAX_RATINGS = 2  # 8 x 2 = 16 = 4 x 4, an exactly saturated design
+SEEDED_AT = "2026-10-29T22:31:33+00:00"
 
 
 def _pool(author=None, extra=None):
@@ -81,6 +82,7 @@ def wired(monkeypatch, tmp_path):
     manifest = tmp_path / "seed_pool.json"
     manifest.write_text(json.dumps({
         "project": "test-project",
+        "created": SEEDED_AT,
         "qa_ids": [f"seed-{i}" for i in range(POOL_SIZE)],
     }))
     monkeypatch.setenv("INTER_RATER_POOL_MANIFEST", str(manifest))
@@ -402,3 +404,49 @@ async def test_configured_missing_pool_fails_with_normal_chat_ui(
 
     with pytest.raises(ValueError, match="to be readable"):
         await service.get_sessions_for_inter_rating("anon_1")
+
+
+async def test_study_pool_query_is_bounded_by_seeding_not_age(wired):
+    """
+    A pool seeded more than 30 days before the session must still load, and
+    organic traffic in the same project must not push seeded spans out before
+    restriction. Regression: the query used a 30-day window and kept only the
+    newest sessions_per_user * 10 spans.
+    """
+    from datetime import datetime
+    from backend.services.inter_rater_service import SEEDING_MARGIN
+
+    service, query = wired
+    await service.get_sessions_for_inter_rating("anon_0")
+
+    kwargs = query.await_args.kwargs
+    assert kwargs["limit"] is None
+    assert kwargs["since"] == datetime.fromisoformat(SEEDED_AT) - SEEDING_MARGIN
+
+
+async def test_study_pool_survives_organic_traffic(wired):
+    service, query = wired
+    organic = [
+        {"span_id": f"organic_{i}", "qa_id": f"organic-{i}", "session_id": f"o{i}",
+         "original_user_id": None}
+        for i in range(500)
+    ]
+    query.return_value = organic + _pool()
+
+    sessions = await service.get_sessions_for_inter_rating("anon_0")
+
+    assert len(sessions) == PER_USER
+    assert all(s["qa_id"].startswith("seed-") for s in sessions)
+
+
+async def test_manifest_without_created_fails_loudly(wired, monkeypatch):
+    service, _ = wired
+    path = os.environ["INTER_RATER_POOL_MANIFEST"]
+    with open(path) as handle:
+        manifest = json.load(handle)
+    del manifest["created"]
+    with open(path, "w") as handle:
+        json.dump(manifest, handle)
+
+    with pytest.raises(ValueError, match="created"):
+        await service.get_sessions_for_inter_rating("anon_0")

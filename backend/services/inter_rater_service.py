@@ -8,10 +8,14 @@ retrieving sessions for rating, and managing the inter-rater workflow.
 import logging
 import os
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 
 logger = logging.getLogger(__name__)
+
+# How long before the manifest's `created` the pool query starts; covers the
+# seeding run, which writes the manifest only after its last span.
+SEEDING_MARGIN = timedelta(days=2)
 
 class InterRaterService:
     """Service for managing inter-rater reliability functionality."""
@@ -242,11 +246,22 @@ class InterRaterService:
 
         # Fetched without exclude_user_id so one pool serves every reviewer;
         # per-user exclusion is applied by the caller.
+        #
+        # A study pool is defined by its manifest, not by age or recency: it
+        # must stay complete however long after seeding the session runs, and
+        # however much organic traffic lands in the same project. So in study
+        # mode the window opens at seeding and nothing is truncated before
+        # restriction. Ad-hoc mode keeps the bounded recent query.
+        manifest = inter_rater_pool.load()
+        if manifest is not None:
+            query = {"limit": None, "since": self._seeding_window_start(manifest)}
+        else:
+            query = {"limit": self.sessions_per_user * 10}
         sessions = await phoenix_client.query_spans_for_inter_rating(
             exclude_user_id=None,
-            limit=self.sessions_per_user * 10,
             include_citations=include_citations,
             keep_author_id=True,
+            **query,
         )
         # Restriction and fingerprinting deliberately share one manifest
         # snapshot. Calling restrict() and fingerprint() separately leaves a
@@ -277,6 +292,19 @@ class InterRaterService:
                     f"{type(error).__name__}"
                 )
         return sessions, fingerprint, snapshot_id
+
+    @staticmethod
+    def _seeding_window_start(manifest: Dict[str, Any]) -> datetime:
+        """
+        Start of the span query for a study pool.
+
+        `created` is written when seeding finishes, after every span exists, so
+        the window opens a margin earlier to cover the seeding run itself.
+        """
+        created = manifest.get("created")
+        if not created:
+            raise ValueError("Inter-rater pool manifest has no 'created' timestamp; re-seed")
+        return datetime.fromisoformat(str(created).replace("Z", "+00:00")) - SEEDING_MARGIN
 
     def _validate_study_capacity(self, sessions: List[Dict[str, Any]], fingerprint: Optional[str]) -> None:
         """

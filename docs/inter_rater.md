@@ -827,6 +827,15 @@ python3 -c "import json,os; d=json.load(open(os.environ['INTER_RATER_POOL_MANIFE
     disappears from the UI entirely. Widen the time range to 30 days or all time.
   - `make rater-check` lists rated spans newest-first by rating time; paste a
     span id into Phoenix search to open it directly.
+- **"Error Loading Sessions" on every load, pool previously fine**: before
+  2026-12-07 the pool query looked back a fixed 30 days and kept only the
+  newest `SESSIONS_PER_USER × 10` spans before restricting to the manifest, so
+  a pool seeded more than 30 days earlier, or buried under organic traffic in
+  the same project, came back short and the capacity check refused it. In
+  study mode the query now opens at the manifest's `created` (less two days)
+  and truncates nothing; a Phoenix result at the query limit is refused rather
+  than used. The backend log carries the real message; the browser shows only
+  "API request failed".
 - **A prompt is refused as out of pool**: the pool changed (reseed, span churn)
   after the reviewer was served it. Expected; the dashboard fetches replacement
   work. If it happens to every submission, the shared snapshot is stale or
