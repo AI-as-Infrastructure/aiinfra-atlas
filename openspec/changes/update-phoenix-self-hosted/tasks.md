@@ -177,7 +177,7 @@ are run by the operator.
       and the parquet export; no key in the output. Cron re-enabled. The copy
       was written world-readable (home is 750, sole account, so not exposed);
       the script now writes it 600, and today's copy was chmod 600 by hand
-- [ ] 4.6 `make seed-reset` against a throwaway project to confirm deletion
+- [x] 4.6 `make seed-reset` against a throwaway project to confirm deletion
       works with the system key
       *Failed 2026-12-08:* `ATLAS-SeedTest` created (200), then
       `DELETE /v1/projects/ATLAS-SeedTest` → 403 "Only admin or system users
@@ -193,6 +193,10 @@ are run by the operator.
       `inter_rater.md` updated; test for the missing key. Suite: 179 passed,
       the same 12 known failures. Retest on prod once the key is in
       `.env.production`
+      *Passed 2026-12-08:* with the Admin user key (`ApiKey:3`, owner `admin`,
+      role ADMIN) `seed_reset.py` deleted `ATLAS-SeedTest` and removed only its
+      throwaway manifest. The interim "Seed reset" system key was deleted.
+      Unblocks `add-in-text-citations` 3.1
 - [ ] 4.7 **Load test ATLAS → Phoenix.** `make rater-load` stubs Phoenix
       (it proves the Redis gate, not the write path), and Phoenix Cloud's
       capacity no longer applies. Against a throwaway project on the local
