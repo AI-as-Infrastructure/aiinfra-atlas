@@ -254,6 +254,7 @@ import { useSessionStore } from '@/stores/session'
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { linkCitationRefs, citeRefNumber } from '@/utils/citationRefs'
 import InlineFeedback from './InlineFeedback.vue'
 
 const emit = defineEmits(['feedback-workflow-complete'])
@@ -355,54 +356,22 @@ marked.setOptions({
 	sanitize: false // Don't sanitize HTML
 })
 
-// Function to render markdown content (sanitized to prevent XSS)
+// Function to render markdown content (sanitized to prevent XSS); in-text [n]
+// references become links to the numbered citation list
 function renderMarkdown(content, citations = []) {
 	if (!content) return ''
-	return DOMPurify.sanitize(linkCitationRefs(marked(content), citations || []))
+	const list = citations || []
+	return linkCitationRefs(DOMPurify.sanitize(marked(content)), list.length, n => citationTitle(list[n - 1], n))
 }
 
-// Turn IEEE-style in-text references ([3], [3][7], [3, 7], [3-5]) into links to
-// the numbered citations. Numbers with no matching citation are left as text.
-const CITE_REF_RE = /\[(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)\]/g
-
-function expandCiteNumbers(group) {
-	const numbers = []
-	for (const part of group.split(',')) {
-		const range = part.split(/[–-]/).map(s => parseInt(s.trim(), 10))
-		if (range.length === 2 && range[1] >= range[0] && range[1] - range[0] <= 20) {
-			for (let n = range[0]; n <= range[1]; n++) numbers.push(n)
-		} else if (!Number.isNaN(range[0])) {
-			numbers.push(range[0])
-		}
-	}
-	return numbers
-}
-
-function escapeAttr(text) {
-	return String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
-function linkCitationRefs(html, citations) {
-	if (!citations.length) return html
-	return html.replace(CITE_REF_RE, (match, group) => {
-		const numbers = expandCiteNumbers(group)
-		if (!numbers.length || numbers.some(n => n < 1 || n > citations.length)) return match
-		return numbers.map(n => {
-			const c = citations[n - 1]
-			const snippet = truncateText(getCitationText(c), 160)
-			const title = escapeAttr(`[${n}] ${getCitationLabel(c)} — ${snippet}`)
-			return `<a href="#" class="cite-ref" data-cite="${n}" title="${title}">[${n}]</a>`
-		}).join('')
-	})
+function citationTitle(citation, n) {
+	return `[${n}] ${getCitationLabel(citation)} — ${truncateText(getCitationText(citation), 160)}`
 }
 
 // Click on an in-text [n] opens that citation
 function onCitationRefClick(event, message) {
-	const link = event.target.closest('a.cite-ref')
-	if (!link) return
-	event.preventDefault()
-	const n = Number(link.dataset.cite)
-	const citation = message.citations?.[n - 1]
+	const n = citeRefNumber(event)
+	const citation = n && message.citations?.[n - 1]
 	if (citation) showCitationModal(citation, n)
 }
 

@@ -28,8 +28,9 @@ TASK_DEFINITION = (
 CITATION_GUIDELINES = (
     "Cite in the text, IEEE style, using the document numbers given in the context. "
     "Put [n] immediately after every direct quotation and at the end of every sentence that states "
-    "what a document says or what happened in parliament, where n is the number of the document the "
-    "material comes from; use [3][7] when two documents support the same point. "
+    "what a document says, where n is the number of the document the material comes from; "
+    "use [3][7] when two documents support the same point. "
+    "Quote exactly; mark any omission with an ellipsis (...). "
     "Cite only document numbers that appear in the context. Do not write a reference list: "
     "the numbered citation list is generated automatically and uses the same numbers."
 )
