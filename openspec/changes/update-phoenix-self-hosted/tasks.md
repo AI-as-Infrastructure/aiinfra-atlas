@@ -166,17 +166,35 @@ are run by the operator.
       the script now writes it 600, and today's copy was chmod 600 by hand
 - [ ] 4.6 `make seed-reset` against a throwaway project to confirm deletion
       works with the system key
+- [ ] 4.7 **Load test ATLAS → Phoenix.** `make rater-load` stubs Phoenix
+      (it proves the Redis gate, not the write path), and Phoenix Cloud's
+      capacity no longer applies. Against a throwaway project on the local
+      server: concurrent answers (traces) plus a burst of annotation writes at
+      the study's peak — 20 reviewers submitting at once, ~6 annotations per
+      rating across 16 gunicorn workers. Expect no lost or duplicated
+      annotations, no write errors, and acceptable latency; watch SQLite write
+      contention and Phoenix memory. Needs a small load script; none exists
+- [ ] 4.8 Feedback and inter-rating annotations land in Phoenix end to end:
+      covered by `add-in-text-citations` 3.4 (feedback) and 3.5 (inter-rating),
+      which run against this server
 
 ## 5. Hand back to `add-in-text-citations`
 
-- [ ] 5.1 In `add-in-text-citations`, replace task 3.1 (delete in the Phoenix
+- [x] 5.1 In `add-in-text-citations`, replace task 3.1 (delete in the Phoenix
       Cloud UI) with `make seed-reset`; the v0.4.0 project no longer exists, so
-      only `rm -f data/seed_pool.json` is needed before the first seed
-- [ ] 5.2 Task 3.0 can no longer read the live v0.4.0 pool. Give
+      only `rm -f data/seed_pool.json` is needed before the first seed.
+      *Done 2026-12-07* (`make seed-reset` clears the test traffic too)
+- [x] 5.2 Task 3.0 can no longer read the live v0.4.0 pool. Give
       `pool_citation_snapshot.py` a `--from-backup <dir>` source that builds the
       same snapshot from the last good parquet export and the v0.4.0 manifest
       backup (`~/seed_pool_2026-10-29.json`). If the backup lacks references
-      spans (1.1), record that the #79 comparison cannot be made and why
-- [ ] 5.3 Record the Phoenix Cloud closure, the date it was found (2026-12-07),
+      spans (1.1), record that the #79 comparison cannot be made and why.
+      *Done 2026-12-07:* `snapshot --from-backup PARQUET --manifest JSON`; run
+      on prod, 100 prompts (see `add-in-text-citations` 3.0). Found while
+      building it: stored citations keep the full passage in `full_content`;
+      `text` is a ~300-character excerpt. Both scripts now use the full passage
+      (the quotation check would otherwise have failed correct quotes)
+- [x] 5.3 Record the Phoenix Cloud closure, the date it was found (2026-12-07),
       and the last good backup dates in `release-inter-rater-v0-4-0` section 6,
-      so the study record explains why v0.4.0's live data is unavailable
+      so the study record explains why v0.4.0's live data is unavailable.
+      *Done 2026-12-07* (recorded before section 1, where it reads first)

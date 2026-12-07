@@ -13,6 +13,13 @@ metadata, not in the answers. This confirms it instead of assuming it.
                              BEFORE deleting the old project.
   compare --baseline FILE    Compare the current pool against a snapshot.
 
+  snapshot --from-backup PARQUET --manifest JSON
+                             Build the snapshot from a `make backup-prod` parquet
+                             export and the pool manifest it was seeded with,
+                             instead of the live project. For a pool whose
+                             Phoenix project no longer exists (v0.4.0: Phoenix
+                             Cloud closed; last good export 2026-11-28).
+
 Prompts are matched by question text, since qa_ids change on every seed.
 `--year YYYY` additionally counts citations whose date carries any other year,
 which is how the #79 defect shows (1895 and 1501 in a 1901 corpus).
@@ -23,6 +30,9 @@ any prompt is missing or any citation list differs.
 
 Usage:
     ENV_FILE=config/.env.production make citation-snapshot OUT=~/pool_v0.4.0_citations.json
+    .venv/bin/python utils/scripts/pool_citation_snapshot.py snapshot \
+        --from-backup ~/data_backup/phoenix/2026/11/28/Hansard-Interrating/spans.parquet \
+        --manifest ~/seed_pool_2026-10-29.json --out ~/pool_v0.4.0_citations.json --year 1901
     ENV_FILE=config/.env.production make citation-compare BASELINE=~/pool_v0.4.0_citations.json
 """
 
@@ -43,8 +53,10 @@ def _question_key(question: str) -> str:
 
 
 def citation_entry(citation: dict) -> dict:
-    text = str(citation.get("text") or "")
-    date = str((citation.get("metadata") or {}).get("date") or "")
+    # Hash the full passage, not the ~300-character `text` excerpt. The date is
+    # top-level on stored citations; `metadata.date` covers the older shape.
+    text = str(citation.get("full_content") or citation.get("content") or citation.get("text") or "")
+    date = str(citation.get("date") or (citation.get("metadata") or {}).get("date") or "")
     return {"sha": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16], "date": date}
 
 
@@ -77,6 +89,32 @@ def compare(baseline: dict, current: dict) -> dict:
 
 def _short(text: str, width: int = 88) -> str:
     return text if len(text) <= width else text[: width - 3] + "..."
+
+
+def read_backup(parquet: str, manifest_path: str) -> tuple[str, dict]:
+    """The pool as served, rebuilt from a parquet export and its manifest."""
+    import pandas as pd
+
+    manifest = json.loads(Path(manifest_path).expanduser().read_text())
+    qa_ids = set(manifest["qa_ids"])
+    df = pd.read_parquet(Path(parquet).expanduser())
+    qa = df["attributes.qa_id"].astype(str)
+    llm = df[(df["name"] == "com.atlas.rag.generation.response") & qa.isin(qa_ids)]
+    refs = df[(df["name"] == "com.atlas.rag.references") & qa.isin(qa_ids)]
+    citations = {str(r["attributes.qa_id"]): json.loads(r["attributes.citations"])
+                 for _, r in refs.iterrows() if isinstance(r.get("attributes.citations"), str)}
+
+    missing = qa_ids - set(llm["attributes.qa_id"].astype(str)) | qa_ids - set(citations)
+    if missing:
+        raise SystemExit(f"{len(missing)} manifest prompts lack an answer or citation "
+                         f"span in {parquet}; the backup cannot stand in for the pool.")
+    pool = {}
+    for _, r in llm.iterrows():
+        key = _question_key(r["attributes.input.value"])
+        if key in pool:
+            raise SystemExit(f"Duplicate question in backup, cannot key by text: {_short(key)}")
+        pool[key] = [citation_entry(c) for c in citations[str(r["attributes.qa_id"])]]
+    return f"{manifest.get('project')} (backup {parquet}, manifest {manifest.get('created', '?')})", pool
 
 
 async def read_pool() -> tuple[str, dict]:
@@ -113,13 +151,20 @@ async def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     snap = sub.add_parser("snapshot")
     snap.add_argument("--out", required=True)
+    snap.add_argument("--from-backup", help="parquet export to read instead of Phoenix")
+    snap.add_argument("--manifest", help="pool manifest the backup was seeded with")
     cmp_ = sub.add_parser("compare")
     cmp_.add_argument("--baseline", required=True)
     for p in (snap, cmp_):
         p.add_argument("--year", help="Count citations dated in any other year")
     args = parser.parse_args()
 
-    project, pool = await read_pool()
+    if getattr(args, "from_backup", None):
+        if not args.manifest:
+            parser.error("--from-backup needs --manifest")
+        project, pool = read_backup(args.from_backup, args.manifest)
+    else:
+        project, pool = await read_pool()
     print(f"Project: {project}, {len(pool)} prompts")
 
     if args.cmd == "snapshot":

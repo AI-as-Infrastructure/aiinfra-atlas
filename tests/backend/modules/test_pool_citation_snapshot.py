@@ -36,3 +36,48 @@ def test_compare_classifies_each_prompt():
 
 def test_question_key_ignores_whitespace():
     assert snap._question_key("  What  did\nBarton say? ") == "What did Barton say?"
+
+
+# Real stored shape: top-level date, `text` a ~300-char excerpt, full passage in full_content
+
+def test_entry_uses_full_passage_and_top_level_date():
+    a = {"text": "excerpt", "full_content": "excerpt and the rest of the passage", "date": "Wellington, 14th October, 1895"}
+    b = {"text": "excerpt", "full_content": "excerpt but a different passage", "date": "d"}
+    assert snap.citation_entry(a)["sha"] != snap.citation_entry(b)["sha"]
+    assert snap.citation_entry(a)["date"] == "Wellington, 14th October, 1895"
+
+
+def _backup(tmp_path, qa_ids, drop_refs=()):
+    import json
+    import pandas as pd
+
+    rows = []
+    for i, qa in enumerate(qa_ids):
+        rows.append({"name": "com.atlas.rag.generation.response", "attributes.qa_id": qa,
+                     "attributes.input.value": f"Question {i}?", "attributes.citations": None})
+        if qa not in drop_refs:
+            rows.append({"name": "com.atlas.rag.references", "attributes.qa_id": qa,
+                         "attributes.input.value": None,
+                         "attributes.citations": json.dumps([{"full_content": f"passage {i}", "date": "1901"}])})
+    rows.append({"name": "com.atlas.rag.generation.response", "attributes.qa_id": "organic",
+                 "attributes.input.value": "Not in the pool", "attributes.citations": None})
+    parquet = tmp_path / "spans.parquet"
+    pd.DataFrame(rows).to_parquet(parquet)
+    manifest = tmp_path / "seed_pool.json"
+    manifest.write_text(json.dumps({"project": "P", "created": "2026-10-29T22:31:33Z", "qa_ids": list(qa_ids)}))
+    return str(parquet), str(manifest)
+
+
+def test_read_backup_rebuilds_the_pool(tmp_path):
+    parquet, manifest = _backup(tmp_path, ["a", "b"])
+    _, pool = snap.read_backup(parquet, manifest)
+    assert sorted(pool) == ["Question 0?", "Question 1?"]
+    assert pool["Question 1?"][0]["sha"] == snap.citation_entry({"full_content": "passage 1"})["sha"]
+
+
+def test_read_backup_refuses_an_incomplete_pool(tmp_path):
+    import pytest
+
+    parquet, manifest = _backup(tmp_path, ["a", "b"], drop_refs=("b",))
+    with pytest.raises(SystemExit, match="1 manifest prompts"):
+        snap.read_backup(parquet, manifest)

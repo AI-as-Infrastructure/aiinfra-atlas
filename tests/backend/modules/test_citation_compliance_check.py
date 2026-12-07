@@ -118,3 +118,11 @@ def test_uncited_quote_is_counted_not_failed():
     r = check.check_answer(answer, _docs_with(SOURCE))
     assert r["problems"] == []
     assert r["quotes"]["uncited"] == 1
+
+
+def test_passage_text_prefers_the_full_passage():
+    # Stored citations carry a ~300-char `text` excerpt; quotes must be checked
+    # against the whole chunk the model saw.
+    c = {"text": "short excerpt", "quote": "short excerpt", "full_content": "short excerpt and the quoted words"}
+    assert check.passage_text(c) == "short excerpt and the quoted words"
+    assert check.passage_text({"text": "only text"}) == "only text"

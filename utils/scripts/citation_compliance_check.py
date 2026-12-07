@@ -56,6 +56,15 @@ MIN_FRAGMENT = 8
 MIN_QUOTE_WORDS = 4
 
 
+def passage_text(citation: dict) -> str:
+    """The full passage the model saw. A citation's `text` and `quote` are
+    ~300-character excerpts; `full_content` holds the whole chunk."""
+    for key in ("full_content", "content", "text"):
+        if citation.get(key):
+            return str(citation[key])
+    return ""
+
+
 def expand_cite_numbers(group: str) -> list[int]:
     numbers: list[int] = []
     for part in group.split(","):
@@ -171,7 +180,7 @@ async def main() -> int:
     failures = []
     for session in sorted(sessions, key=lambda s: str(s.get("qa_id"))):
         citations = session.get("citations") or []
-        texts = [str(c.get("text") or "") for c in citations]
+        texts = [passage_text(c) for c in citations]
         result = check_answer(str(session.get("answer") or ""), texts)
         if len(citations) != citation_limit:
             result["problems"].append(f"citation list has {len(citations)}, expected {citation_limit}")

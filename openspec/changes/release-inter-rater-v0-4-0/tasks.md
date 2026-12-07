@@ -96,6 +96,25 @@ Consequences to honour:
 - Record it in section 6 (Task 6.7) so the study record carries it.
 - Whether it was caught is itself a finding worth reporting, in either direction.
 
+## Phoenix Cloud closed (found 2026-12-07)
+
+Phoenix Cloud (`app.phoenix.arize.com`) shut down between the nightly exports
+of 2026-11-28 and 2026-11-29; every request returned 502 when it was found on
+2026-12-07. The v0.4.0 `Hansard-Interrating` project, holding the seeded pool
+and the pilot ratings, existed only there and is gone. What survives:
+
+- `~/data_backup/phoenix/2026/11/28/` on prod: the last good export. 600 spans
+  for `Hansard-Interrating` (all 100 manifest prompts with answers and
+  citations, plus pilot annotations merged in) and 2516 for `Hansard-Prod`.
+- `~/seed_pool_2026-10-29.json`: the v0.4.0 manifest.
+- `~/pool_v0.4.0_citations.json`: the pool's citation lists, built from the
+  backup (`add-in-text-citations` 3.0).
+
+No participant had rated, and the v0.4.0 pool was already to be replaced
+unrated (`add-in-text-citations`), so no study data was lost. ATLAS now runs
+Phoenix itself (`update-phoenix-self-hosted`), released with in-text citations
+as v0.5.0.
+
 ## 1. Production configuration
 
 - [x] **Task 1.1**: Confirm `config/.env.production` **on the prod server** has

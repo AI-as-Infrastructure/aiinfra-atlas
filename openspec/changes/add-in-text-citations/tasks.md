@@ -34,12 +34,20 @@ lists cannot be recovered for comparison.
 
 ## 3. Test seed (Glen)
 
-- [ ] 3.0 Snapshot the v0.4.0 pool **before deleting it**:
-      `make citation-snapshot OUT=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
-      Expect 100 prompts. Record the off-year count — it is the #79 control as
-      v0.4.0 served it. Keep the file with the v0.4.0 manifest backup
-- [ ] 3.1 Delete the v0.4.0 Phoenix project in the UI (Task 4.1 procedure),
-      confirm 404, `rm -f data/seed_pool.json`
+- [x] 3.0 Snapshot the v0.4.0 pool. *Done 2026-12-07 from the backup*, since
+      Phoenix Cloud closed and the live project is gone
+      (`update-phoenix-self-hosted`): `pool_citation_snapshot.py snapshot
+      --from-backup ~/data_backup/phoenix/2026/11/28/Hansard-Interrating/spans.parquet
+      --manifest ~/seed_pool_2026-10-29.json --year 1901` →
+      `~/pool_v0.4.0_citations.json` (mode 600). **100 prompts. #79 control: 2
+      citations dated outside 1901, 2 distinct passages, in 2 prompts**
+      (`Wellington, 14th October, 1895`; `Tuesday, 8th October, 1501`). Of the
+      481 defective chunks, the v0.4.0 pool served 2
+- [ ] 3.1 Clear the study project on self-hosted Phoenix: `make seed-reset`
+      (deletes `Hansard-Interrating`, which now holds only test traffic, and
+      the manifest; the system key can delete). The v0.4.0 manifest is backed
+      up at `~/seed_pool_2026-10-29.json`. Confirm `rater-check` then reports
+      no manifest
 - [ ] 3.2 `make seed`; Phoenix verification 100/100 LLM and references spans
 - [ ] 3.3 `make citation-check` over all 100 seeded answers. **Pass bar, set in
       advance: 100/100 compliant.** It checks every answer has `[n]`, every
@@ -52,8 +60,18 @@ lists cannot be recovered for comparison.
 - [ ] 3.3a `make citation-compare BASELINE=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
       Expect 100 identical, and the same off-year count as 3.0. A difference
       means retrieval is not reproducing, which must be understood before 4.2
-- [ ] 3.4 Glen signs in, rates prompts in the playback, confirms `[n]` links
-      open the right passage; record findings here
+- [ ] 3.4 **Regression, main app** (before Glen): ask several questions in
+      the chat view. Every answer shows linked `[n]`; each opens the right
+      numbered passage; the list and the view-all modal are numbered to match;
+      citation hover cards still behave (#71); feedback on an answer lands in
+      Phoenix as an annotation on that span
+- [ ] 3.5 **Regression, inter-rating** on the test seed. Glen signs in, works
+      through the playback: `[n]` links open the right passage; tooltips (#70),
+      history, Back/reload (#72, #73) and the header count (#67) still behave.
+      Then confirm in Phoenix that his ratings are annotations on the original
+      spans as `[inter-rating-N] <scale>` with all six scales, rationales and
+      faults, and `make rater-check` reports every group attributable. Record
+      findings here. Test ratings are discarded by 4.1
 
 ## 4. Final seed
 
