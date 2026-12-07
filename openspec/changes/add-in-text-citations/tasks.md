@@ -25,6 +25,13 @@ lists cannot be recovered for comparison.
 - [x] 1.6b Study-integrity assessment recorded in `proposal.md`; release
       renumbered v0.5.0; reviewer briefing and gates added to `docs/inter_rater.md`
 - [x] 1.7 Merge PR #80 to `main` (2026-12-07, `2369c4e`)
+- [x] 1.8 IEEE display order (2026-12-08): cited documents numbered by first
+      appearance, then uncited in context order, in both views' links, lists
+      and modals; stored data keeps context numbers. `citationOrder()` and
+      `orderedCitations()` in `citationRefs.js`. Checked in jsdom against the
+      prod test answer (`[19] [1] [2] [3] [6]` → `[1]`..`[5]`), ranges, lists,
+      out-of-range, code and links; production build passes. Prompted by the
+      first prod test answer opening with `[19]`
 
 ## 2. Deploy
 

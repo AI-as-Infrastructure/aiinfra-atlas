@@ -31,7 +31,8 @@ use the same linking code.
 #### Scenario: Reviewer opens a cited passage
 - **GIVEN** a seeded answer containing `[3]` shown in the inter-rater playback
 - **WHEN** the reviewer clicks `[3]`
-- **THEN** the citation modal SHALL open on citation 3, titled `Citation [3]`
+- **THEN** the citation modal SHALL open on the citation listed as `[3]`,
+  titled `Citation [3]`
 
 #### Scenario: Number outside the list stays text
 - **GIVEN** an answer containing `[25]` and a list of 20 citations
@@ -42,3 +43,18 @@ use the same linking code.
 - **GIVEN** an answer with `[2]` inside a code span or an existing link
 - **WHEN** the answer is rendered
 - **THEN** that `[2]` SHALL NOT be converted
+
+### Requirement: IEEE Display Order
+Both views SHALL number citations in order of first appearance in the answer,
+then uncited documents in context order, using the same display numbers in
+in-text links, the citation list and the citation modals. The stored answer and
+citation list SHALL keep context numbering.
+
+#### Scenario: Answer cites a late document first
+- **GIVEN** an answer whose references appear in the order `[19]`, `[1]`, `[2]`
+  and a list of 20 citations
+- **WHEN** the answer is rendered
+- **THEN** they SHALL be shown as `[1]`, `[2]`, `[3]`, opening context
+  documents 19, 1 and 2
+- **AND** the list SHALL show context document 19 first, as `[1]`
+- **AND** uncited documents SHALL follow from `[4]`, in context order

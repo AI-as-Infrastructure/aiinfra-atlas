@@ -27,6 +27,13 @@ No participant has rated yet, so the study pool can still be reseeded.
 - The chat view and the inter-rater playback number their citation lists
   `[1]`..`[n]` and render in-text references as links that open that citation.
   Shared code in `frontend/src/utils/citationRefs.js`.
+- Display numbers follow IEEE order (added 2026-12-08, before any participant
+  rated): cited documents by first appearance, then the rest in context order.
+  The model cites by context position, so the first prod test answer opened
+  with `[19]`; reviewers would have reported that as a fault. Only labels and
+  list order change; stored answers, citation lists and Phoenix data keep
+  context numbers, and the display order is recomputable from the stored
+  answer (`citationOrder()`).
 - **Supersedes Task 4.5 of `release-inter-rater-v0-4-0`** ("Do not seed again"):
   the study pool is reseeded with the new prompt and released as **v0.5.0**.
   v0.4.0 and its DOI stay as they are. A minor rather than patch version,

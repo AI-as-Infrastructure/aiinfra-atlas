@@ -40,18 +40,18 @@
                 </h6>
                 <ul class="citation-list">
                   <li 
-                    v-for="(citation, cIndex) in session.citations" 
-                    :key="cIndex" 
+                    v-for="{ citation, n } in displayCitations" 
+                    :key="n" 
                     class="citation-item"
                     @mouseenter="showCitationCard(citation, $event)"
                     @mouseleave="scheduleHideCitationCard"
                   >
                     <a
                       href="#"
-                      @click.prevent="showCitationModal(citation, cIndex + 1)"
+                      @click.prevent="showCitationModal(citation, n)"
                       class="citation-link"
                     >
-                      <span class="citation-number">[{{ cIndex + 1 }}]</span> {{ getCitationLabel(citation) }}
+                      <span class="citation-number">[{{ n }}]</span> {{ getCitationLabel(citation) }}
                     </a>
                     <div v-if="hoveredCitation === citation" class="citation-tooltip" :class="{ 'is-ready': citationCardReady }" :style="citationCardStyle">
                       <div class="citation-tooltip-content">
@@ -476,13 +476,13 @@
         <section class="modal-card-body">
           <div class="all-citations-list">
             <div 
-              v-for="(citation, index) in session.citations" 
-              :key="index" 
+              v-for="{ citation, n } in displayCitations" 
+              :key="n" 
               class="citation-card"
             >
               <div class="citation-header">
                 <h6 class="citation-title">{{ getCitationLabel(citation) }}</h6>
-                <span class="citation-index">[{{ index + 1 }}]</span>
+                <span class="citation-index">[{{ n }}]</span>
               </div>
               <div class="citation-content">
                 <p>{{ getCitationText(citation) }}</p>
@@ -512,7 +512,7 @@ import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import InfoTooltip from './InfoTooltip.vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { linkCitationRefs, citeRefNumber } from '@/utils/citationRefs'
+import { citationOrder, linkCitationRefs, citeRefNumber, orderedCitations } from '@/utils/citationRefs'
 
 // Configure marked for consistent markdown rendering
 marked.setOptions({
@@ -527,7 +527,13 @@ marked.setOptions({
 function renderMarkdown(content, citations = []) {
   if (!content) return ''
   const list = citations || []
-  return linkCitationRefs(DOMPurify.sanitize(marked(content)), list.length, n => citationTitle(list[n - 1], n))
+  return linkCitationRefs(DOMPurify.sanitize(marked(content)), displayOrder(content, list), (n, shown) => citationTitle(list[n - 1], shown))
+}
+
+// IEEE display order of an answer's citations (see citationRefs.js)
+function displayOrder(content, citations) {
+  const list = citations || []
+  return citationOrder(content ? DOMPurify.sanitize(marked(content)) : '', list.length)
 }
 
 function citationTitle(citation, n) {
@@ -794,8 +800,12 @@ export default {
     const onCitationRefClick = (event) => {
       const n = citeRefNumber(event)
       const citation = n && props.session.citations?.[n - 1]
-      if (citation) showCitationModal(citation, n)
+      if (citation) showCitationModal(citation, citationDisplayOrder.value.indexOf(n) + 1)
     }
+
+    // Citations in IEEE display order, numbered as the in-text links show them
+    const citationDisplayOrder = computed(() => displayOrder(props.session.answer, props.session.citations))
+    const displayCitations = computed(() => orderedCitations(props.session.citations || [], citationDisplayOrder.value))
 
     const showAllCitationsModal = () => {
       showAllCitations.value = true
@@ -858,7 +868,8 @@ export default {
       showCitationModal,
       showAllCitationsModal,
       selectedCitationNumber,
-      onCitationRefClick
+      onCitationRefClick,
+      displayCitations
     }
   }
 }

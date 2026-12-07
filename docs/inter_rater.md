@@ -622,8 +622,8 @@ Answers cite the retrieved passages in the text, IEEE style: `[n]` after every
 quotation and every sentence stating what a document says, where `n` is the
 passage's position in the context. The citation list sent with the answer is
 built from the same documents in the same order, so `[3]` in the answer is
-citation 3 in the list — in the chat view, in Phoenix, and in the reviewer's
-playback. The instruction is `CITATION_GUIDELINES` in
+citation 3 in the stored list and in Phoenix. On screen the numbers are
+relabelled in order of first appearance (below). The instruction is `CITATION_GUIDELINES` in
 `backend/modules/system_prompts.py`; the links are made by
 `frontend/src/utils/citationRefs.js`, shared by `ChatHistory.vue` and
 `InterRaterPlayback.vue`.
@@ -631,6 +631,14 @@ playback. The instruction is `CITATION_GUIDELINES` in
 - Both views number their lists `[1]`..`[n]`. `[3]`, `[3][7]`, `[3, 7]` and
   `[3-5]` become links that open the citation; a number outside the list, or
   inside a link or code, stays text.
+- Display numbers follow IEEE order: cited passages by first appearance in the
+  answer, then uncited passages in context order. An answer whose model wrote
+  `[19] … [1]` shows `[1] … [2]`, and the list starts with that passage. Only
+  the screen changes: the stored answer, the citation list and Phoenix keep
+  context numbers, so `make citation-check` is unaffected. Reviewers' comments
+  refer to display numbers; map them back with `citationOrder()` in
+  `citationRefs.js` applied to the stored answer (display `[k]` is context
+  number `order[k-1]`).
 - Compliance is a property of the model, not guaranteed by the code. Older
   models followed the instruction unreliably. Because study answers are fixed
   at seed time, compliance is verified on the whole pool with

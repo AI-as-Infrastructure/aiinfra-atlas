@@ -22,19 +22,19 @@
 						<div v-if="message.citations && message.citations.length > 0 && !message.is_clarification" class="citations mt-2">
 							<ul class="citation-list">
 								<li 
-									v-for="(citation, cIndex) in message.citations" 
-									:key="cIndex" 
+									v-for="{ citation, n } in orderedCitations(message.citations, displayOrder(message.content, message.citations))" 
+									:key="n" 
 									class="citation-item"
 									@mouseenter="showCitationCard(citation, $event)"
 									@mouseleave="scheduleHideCitationCard"
 								>
 									<a
 										href="#"
-										@click.prevent="showCitationModal(citation, cIndex + 1)"
+										@click.prevent="showCitationModal(citation, n)"
 										class="citation-link"
-										:id="'cite-' + message.message_id + '-' + (cIndex + 1)"
+										:id="'cite-' + message.message_id + '-' + n"
 									>
-										<span class="citation-number">[{{ cIndex + 1 }}]</span> {{ getCitationLabel(citation) }}
+										<span class="citation-number">[{{ n }}]</span> {{ getCitationLabel(citation) }}
 									</a>
 									<div v-if="hoveredCitation === citation" class="citation-tooltip" :class="{ 'is-ready': citationCardReady }" :style="citationCardStyle">
 										<div class="citation-tooltip-content">
@@ -161,9 +161,9 @@
 					<p class="modal-card-title">All Documents Used in Analysis</p>
 				</header>
 				<section class="modal-card-body">
-					<div v-for="(citation, index) in allCitations" :key="index" class="citation-item-full">
+					<div v-for="({ citation, n }, index) in allCitations" :key="n" class="citation-item-full">
 						<!-- Number matches the in-text [n] references and the citation list -->
-						<h4 class="title is-6 citation-full-number">[{{ index + 1 }}] {{ getCitationLabel(citation) }}</h4>
+						<h4 class="title is-6 citation-full-number">[{{ n }}] {{ getCitationLabel(citation) }}</h4>
 						<!-- Metadata section first -->
 						<div class="citation-metadata-wrapper">
 							<div class="metadata-section">
@@ -254,7 +254,7 @@ import { useSessionStore } from '@/stores/session'
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { linkCitationRefs, citeRefNumber } from '@/utils/citationRefs'
+import { citationOrder, linkCitationRefs, citeRefNumber, orderedCitations } from '@/utils/citationRefs'
 import InlineFeedback from './InlineFeedback.vue'
 
 const emit = defineEmits(['feedback-workflow-complete'])
@@ -361,7 +361,23 @@ marked.setOptions({
 function renderMarkdown(content, citations = []) {
 	if (!content) return ''
 	const list = citations || []
-	return linkCitationRefs(DOMPurify.sanitize(marked(content)), list.length, n => citationTitle(list[n - 1], n))
+	const order = displayOrder(content, list)
+	return linkCitationRefs(DOMPurify.sanitize(marked(content)), order, (n, shown) => citationTitle(list[n - 1], shown))
+}
+
+// IEEE display order of an answer's citations (see citationRefs.js), cached
+// because each render asks for it several times
+const orderCache = new Map()
+function displayOrder(content, citations) {
+	const list = citations || []
+	const key = `${list.length}\u0000${content || ''}`
+	let order = orderCache.get(key)
+	if (!order) {
+		if (orderCache.size > 200) orderCache.clear()
+		order = citationOrder(content ? DOMPurify.sanitize(marked(content)) : '', list.length)
+		orderCache.set(key, order)
+	}
+	return order
 }
 
 function citationTitle(citation, n) {
@@ -372,7 +388,7 @@ function citationTitle(citation, n) {
 function onCitationRefClick(event, message) {
 	const n = citeRefNumber(event)
 	const citation = n && message.citations?.[n - 1]
-	if (citation) showCitationModal(citation, n)
+	if (citation) showCitationModal(citation, displayOrder(message.content, message.citations).indexOf(n) + 1)
 }
 
 // Corpus configuration
@@ -531,7 +547,7 @@ function showAllCitationsModal(message) {
 		});
 	}
 	
-	allCitations.value = citationsToShow
+	allCitations.value = orderedCitations(citationsToShow || [], displayOrder(message.content, citationsToShow))
 	showAllCitations.value = true
 }
 
