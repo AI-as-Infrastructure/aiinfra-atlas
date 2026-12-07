@@ -6,6 +6,8 @@ config/.env.staging
 config/.env.production
 # Backups of env files hold the same secrets
 config/.env*.bak*
+# Temporary env file written by make feedback-e2e
+config/.env.feedback-e2e
 config/dev_certs
 create/txt/output/*
 letsencrypt/

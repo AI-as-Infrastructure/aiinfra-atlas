@@ -50,6 +50,22 @@ pytest --cov=backend --cov-report=html
 
 Then open `htmlcov/index.html` in your browser.
 
+## End-to-end checks on the production host
+
+Two scripts check the write paths to self-hosted Phoenix. Both use a throwaway
+project they create, refuse one that exists, and delete it afterwards.
+
+- `make feedback-e2e` starts the app as a separate process (its own port,
+  scratch Redis DB, a temporary `config/.env.feedback-e2e`), asks one real
+  question (one LLM call), submits extended feedback through `/api/feedback`
+  and checks each rating landed on the answer's response span with the right
+  score. `ARGS="--immediate"` sends the feedback the moment the answer ends,
+  exercising the retry for spans Phoenix has not stored yet. It refuses to run
+  if the app is not tracing to the throwaway project. Inter-rater submissions
+  need an authenticated reviewer and are not covered.
+- `make phoenix-load` is the study-peak write load
+  ([load_testing.md](load_testing.md#phoenix-write-path-make-phoenix-load)).
+
 ## Test Structure
 
 ```

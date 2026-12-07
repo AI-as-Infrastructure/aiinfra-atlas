@@ -197,7 +197,7 @@ are run by the operator.
       role ADMIN) `seed_reset.py` deleted `ATLAS-SeedTest` and removed only its
       throwaway manifest. The interim "Seed reset" system key was deleted.
       Unblocks `add-in-text-citations` 3.1
-- [ ] 4.7 **Load test ATLAS → Phoenix.** `make rater-load` stubs Phoenix
+- [x] 4.7 **Load test ATLAS → Phoenix.** `make rater-load` stubs Phoenix
       (it proves the Redis gate, not the write path), and Phoenix Cloud's
       capacity no longer applies. Against a throwaway project on the local
       server: concurrent answers (traces) plus a burst of annotation writes at
@@ -208,7 +208,14 @@ are run by the operator.
       *Script 2026-12-08:* `make phoenix-load`
       (`utils/scripts/phoenix_load_test.py`, `docs/load_testing.md`). Passed
       against a local server at small scale (10 answers, 4 reviewers: 240/240
-      annotations, no duplicates, no errors). Prod run still to do
+      annotations, no duplicates, no errors).
+      *Prod run 2026-12-07 22:28 UTC: PASS.* 100 answers queryable after
+      12.7s; 400 ratings (2400 annotations) from 20 reviewers at once in 9.1s
+      (43.8 ratings/s), latency p50 0.23s / p95 0.92s / max 2.63s, 0 errors;
+      40 answers sent during the burst queryable after 1.7s; 2400/2400
+      annotations, 0 duplicates, every answer 4 distinct ratings. Phoenix
+      memory 417 → 463 MB, database 2.7 → 15.5 MB. No errors or lock
+      messages in the phoenix journal. Project deleted (204)
 - [ ] 4.8 Feedback and inter-rating annotations land in Phoenix end to end:
       covered by `add-in-text-citations` 3.4 (feedback) and 3.5 (inter-rating),
       which run against this server
