@@ -143,6 +143,7 @@ def backup_database(out_root: Path) -> None:
     dest = out_root / "phoenix.db"
     with sqlite3.connect(f"file:{src}?mode=ro", uri=True) as source, sqlite3.connect(dest) as target:
         source.backup(target)
+    dest.chmod(0o600)  # participant data: owner only, like the live database
     with sqlite3.connect(dest) as check:
         result = check.execute("PRAGMA integrity_check").fetchone()[0]
     if result != "ok":

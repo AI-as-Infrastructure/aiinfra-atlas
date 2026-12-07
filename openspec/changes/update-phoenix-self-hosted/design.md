@@ -87,8 +87,9 @@ for tunnel routes (`/.well-known/cloudflare-access-protected-resource/` returns
 `200`), not by whether an unauthenticated request redirects. A route without
 its Access application is a misconfiguration, as for SSH routes.
 
-The SSH port-forward (`ssh -L 6006:127.0.0.1:6006`) remains the operator's way
-in when Cloudflare is unavailable.
+There is no SSH fallback for the UI: prod's sshd sets `AllowTcpForwarding no`,
+a hardening choice this change leaves alone. With Cloudflare down, the REST API
+is still usable from a shell on the host.
 
 `IPAddressDeny=any` with `IPAddressAllow=localhost` on the unit still holds:
 `cloudflared` connects from the same host. It also confines Phoenix's gRPC

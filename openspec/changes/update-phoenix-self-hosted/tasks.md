@@ -24,11 +24,15 @@ Sections 1 and 2 are on the prod server and need no code. Section 3 is code.
       old folders, so the 11-28 backups were not at risk; the pause stops empty
       runs and the key echo (1.5). The 02:30 USB copy still runs
 
-- [ ] 1.5 The backup log prints the Phoenix API key in plain text: OTEL rejects
+- [x] 1.5 The backup log prints the Phoenix API key in plain text: OTEL rejects
       `PHOENIX_CLIENT_HEADERS` because `Bearer <key>` is not URL-encoded, and
       its error echoes the header. The Phoenix Cloud key is dead, but clear the
       key from `~/phoenix_backup.log` (and the USB copy), and fix the encoding
       in 3.2 before the new key exists
+      *Done 2026-12-07:* 207 occurrences redacted in `~/phoenix_backup.log`;
+      no other log holds it; the USB job copies only `~/data_backup/phoenix`, and
+      a search of `/mnt/usb` found no key. The new code no longer sets the header
+      that caused it (3.2), and the manual backup run (4.5) echoed nothing
 
 ## 2. Install the server (prod, no code)
 
@@ -46,18 +50,26 @@ are run by the operator.
       `[::]:4317` regardless of host; disabled only in read-only mode, so the
       unit confines it with `IPAddressDeny`. Prod has UFW on (inbound DROP),
       systemd 255, cgroup v2
-- [ ] 2.3 Run `deploy/phoenix_service.sh` via `make cf` (needs sudo): creates
+- [x] 2.3 Run `deploy/phoenix_service.sh` via `make cf` (needs sudo): creates
       `/var/lib/atlas-phoenix` (owner `jamessmithies`, mode 700) and
       `/etc/atlas/phoenix.env` (generated secret, root-only)
-- [ ] 2.4 Same script writes and starts `phoenix.service` and waits for it to
+      *Done 2026-12-07* via `make cf`
+- [x] 2.4 Same script writes and starts `phoenix.service` and waits for it to
       answer. Note `make cf` also restarts gunicorn, which now requires
       Phoenix and a valid key, so do 2.6 then 4.1 before relying on the app
-- [ ] 2.5 Confirm `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6006/`
+      *Done 2026-12-07.* `systemctl show phoenix`: `IPAddressAllow=127.0.0.0/8 ::1/128`,
+      `IPAddressDeny=0.0.0.0/0 ::/0`, `User=jamessmithies`
+- [x] 2.5 Confirm `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6006/`
       answers on the host, and that neither 6006 nor 4317 answers from another
       machine on the network
-- [ ] 2.6 Open the UI by `ssh -L 6006:127.0.0.1:6006 -p 2223 localhost`, sign
-      in as admin, change the default admin password, create a system API key
-      for ATLAS
+      *Done 2026-12-07:* HTTP 200 on 127.0.0.1:6006; 6006 bound to loopback;
+      4317 bound to `*` but a connection to it through the LAN address
+      (192.168.0.101), even from the host itself, is blocked by the unit
+- [ ] 2.6 Sign in as admin, change the default admin password
+      (`admin@localhost` / `admin` in 12.9.0, flagged for reset), create a system
+      API key for ATLAS. *System key created and installed 2026-12-07 (4.1).*
+      Not by SSH port-forward: prod's sshd has `AllowTcpForwarding no`. Through
+      `phoenix.dhass.org` (2.7–2.9)
 - [ ] 2.7 Cloudflare tunnel: add public hostname `phoenix.dhass.org` →
       `http://127.0.0.1:6006` on the existing tunnel
 - [ ] 2.8 Cloudflare Access: a self-hosted application for exactly
@@ -114,18 +126,33 @@ are run by the operator.
 
 ## 4. Deploy and verify (prod)
 
-- [ ] 4.1 Update the server's `.env.production` in place:
+- [x] 4.1 Update the server's `.env.production` in place:
       `PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006`, the new key in
       `PHOENIX_API_KEY`, `PHOENIX_DB_PATH=/var/lib/atlas-phoenix/phoenix.db`;
       delete `PHOENIX_SPACE_ID`, `PHOENIX_CLIENT_HEADERS` and
       `OTEL_EXPORTER_OTLP_HEADERS`
-- [ ] 4.2 `git pull`, `make cf`; confirm all services start in order
-- [ ] 4.3 Ask one question in the browser; confirm the trace appears in the
+      *Done 2026-12-07:* Phoenix lines edited by Claude (prior file at
+      `~/env.production.before-phoenix-selfhost.20261207-1008`); key added by
+      the operator. Variable-name diff against the prior file shows only the
+      intended changes
+- [x] 4.2 `git pull`, `make cf`; confirm all services start in order
+      *Done 2026-12-07:* all three services active; `/api/health` 200; no
+      errors or header warnings in the log since the restart
+- [x] 4.3 Ask one question in the browser; confirm the trace appears in the
       local Phoenix project with its references span
+      *Done 2026-12-07* with a request to `/api/ask/stream` on the host: 6
+      spans in `Hansard-Interrating` (the same six span types as the seeded
+      pool), 20 citations on the references span, 6 in-text `[n]` in the answer,
+      `atlas_version` on the pipeline span. The test span remains in the project
+      until the reseed's reset
 - [ ] 4.4 Submit one piece of baseline feedback; confirm the annotation lands on
       the span
-- [ ] 4.5 Run the backup job by hand; confirm the database file and the parquet
+- [x] 4.5 Run the backup job by hand; confirm the database file and the parquet
       export are written and readable. Re-enable the cron (1.4)
+      *Done 2026-12-07:* `make backup-prod` wrote `phoenix.db` (integrity ok)
+      and the parquet export; no key in the output. Cron re-enabled. The copy
+      was written world-readable (home is 750, sole account, so not exposed);
+      the script now writes it 600, and today's copy was chmod 600 by hand
 - [ ] 4.6 `make seed-reset` against a throwaway project to confirm deletion
       works with the system key
 

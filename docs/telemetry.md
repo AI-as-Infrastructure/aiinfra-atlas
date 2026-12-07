@@ -158,8 +158,10 @@ Access covers every path, so the REST API is no more exposed than the UI.
 - *Checking coverage:*
   `curl -s -o /dev/null -w '%{http_code}' https://phoenix.dhass.org/.well-known/cloudflare-access-protected-resource/`
   must return `200`. A `404` means the route is open: fix it before anything else.
-- *Operator fallback* when Cloudflare is down:
-  `ssh -N -L 6006:127.0.0.1:6006 -p 2223 localhost`, then `http://localhost:6006`.
+- *When Cloudflare is down:* there is no browser route; prod's sshd sets
+  `AllowTcpForwarding no`, so an SSH port-forward is refused. The REST API
+  can still be used from a shell on the host (`curl -H "Authorization: Bearer
+  $PHOENIX_API_KEY" http://127.0.0.1:6006/v1/projects`).
 
 **Development.** `make phoenix` runs a local server on `127.0.0.1:6006` with
 data in `data/phoenix/` and authentication off; any non-empty `PHOENIX_API_KEY`

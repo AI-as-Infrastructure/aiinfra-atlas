@@ -123,6 +123,7 @@ def test_database_backup_is_consistent_copy(backup, monkeypatch, tmp_path):
 
     with sqlite3.connect(out / "phoenix.db") as copy:
         assert copy.execute("select count(*) from spans").fetchone()[0] == 50
+    assert (out / "phoenix.db").stat().st_mode & 0o777 == 0o600
 
 
 @pytest.mark.parametrize("path", [None, "/nonexistent/phoenix.db"])
