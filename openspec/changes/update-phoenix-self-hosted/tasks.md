@@ -5,7 +5,7 @@ Sections 1 and 2 are on the prod server and need no code. Section 3 is code.
 
 ## 1. Preserve what exists
 
-- [ ] 1.1 Last good backups found 2026-12-07 in `~/data_backup/phoenix/` on
+- [x] 1.1 Last good backups found 2026-12-07 in `~/data_backup/phoenix/` on
       prod (`PHOENIX_BACKUP_DIR=./data_backup` resolves against `$HOME`):
       **2026-11-28** for both projects. `Hansard-Interrating`: 600 spans, all
       100 manifest qa_ids with generation-response and references spans and
@@ -13,6 +13,10 @@ Sections 1 and 2 are on the prod server and need no code. Section 3 is code.
       write empty folders ("Received non-multipart response"). Remaining: copy
       `2026/11/28/` and `~/seed_pool_2026-10-29.json` somewhere no rotation
       removes, and confirm the USB copy holds the same
+      *Done 2026-12-08:* USB copy of `2026/11/28/` matches by sha256. Pinned
+      copy, with `pool_v0.4.0_citations.json` and a `SHA256SUMS`, at
+      `~/data_backup/phoenix-pinned-v0.4.0/` (mode 700, outside the job's
+      source folder) and `/mnt/usb/atlas-phoenix-pinned-v0.4.0/` (verified)
 - [x] 1.2 *Not needed (operator, 2026-12-07):* the 2026-11-28 backups hold the
       data; no Arize export requested
 - [x] 1.3 *Operator's assessment (2026-12-07):* no amendment needed — moving
@@ -136,8 +140,11 @@ are run by the operator.
       `production.md`, `inter_rater.md` (reset procedure, Phoenix UI access),
       `.claude/CLAUDE.md` (Phoenix section), `ReadMe.md`. Main section:
       `docs/telemetry.md#self-hosted-phoenix`
-- [ ] 3.10 `openspec validate update-phoenix-self-hosted --strict` — not run:
-      the `openspec` CLI is not installed on the dev machine
+- [x] 3.10 `openspec validate update-phoenix-self-hosted --strict`
+      *Done 2026-12-08* via `npx @fission-ai/openspec`. It rejected the two
+      MODIFIED requirements for dropping their Space scenarios; they are now
+      REMOVED and re-ADDED as "Phoenix API Calls to the Configured Endpoint"
+      and "Fail-Closed Phoenix Configuration Errors". Valid
 
 ## 4. Deploy and verify (prod)
 
@@ -170,6 +177,14 @@ are run by the operator.
       the script now writes it 600, and today's copy was chmod 600 by hand
 - [ ] 4.6 `make seed-reset` against a throwaway project to confirm deletion
       works with the system key
+      *Failed 2026-12-08:* `ATLAS-SeedTest` created (200), then
+      `DELETE /v1/projects/ATLAS-SeedTest` → 403 "Only admin or system users
+      can perform this action". In 12.9.0 a system API key authenticates as a
+      `PhoenixUser` with role `SYSTEM`, and `is_admin` is true only for
+      `ADMIN` (`phoenix/server/bearer_auth.py`); only `PHOENIX_ADMIN_SECRET`
+      yields `PhoenixSystemUser`. Creating projects and writing spans work.
+      Blocks `add-in-text-citations` 3.1 until resolved. `ATLAS-SeedTest` kept
+      for 4.7
 - [ ] 4.7 **Load test ATLAS → Phoenix.** `make rater-load` stubs Phoenix
       (it proves the Redis gate, not the write path), and Phoenix Cloud's
       capacity no longer applies. Against a throwaway project on the local

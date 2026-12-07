@@ -77,9 +77,7 @@ dated backup folder.
 - **WHEN** an operator restores the latest database copy and restarts Phoenix
 - **THEN** spans and annotations SHALL be as of that backup
 
-## MODIFIED Requirements
-
-### Requirement: Phoenix API Calls
+### Requirement: Phoenix API Calls to the Configured Endpoint
 All Phoenix REST API calls SHALL use `PHOENIX_COLLECTOR_ENDPOINT` as their base
 URL and SHALL authenticate with `Authorization: Bearer {PHOENIX_API_KEY}`.
 
@@ -99,7 +97,7 @@ URL and SHALL authenticate with `Authorization: Bearer {PHOENIX_API_KEY}`.
 - **WHEN** `make seed-reset` deletes a project
 - **THEN** the deletion SHALL succeed through the API
 
-### Requirement: Clear Error Messages for Configuration Issues
+### Requirement: Fail-Closed Phoenix Configuration Errors
 The system SHALL fail with an actionable error when Phoenix configuration is
 missing or Phoenix is unreachable, rather than degrade silently.
 
@@ -139,3 +137,11 @@ missing or Phoenix is unreachable, rather than degrade silently.
 ### Requirement: Performance Unchanged
 **Reason**: Concerned the move between Phoenix Cloud URL formats.
 **Migration**: None.
+
+### Requirement: Phoenix API Calls
+**Reason**: Specified Phoenix Cloud space-based URLs.
+**Migration**: Replaced by "Phoenix API Calls to the Configured Endpoint".
+
+### Requirement: Clear Error Messages for Configuration Issues
+**Reason**: Warned about legacy Phoenix Cloud endpoints, which no longer exist.
+**Migration**: Replaced by "Fail-Closed Phoenix Configuration Errors".
