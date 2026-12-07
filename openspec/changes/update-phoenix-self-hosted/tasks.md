@@ -94,6 +94,10 @@ are run by the operator.
 - [ ] 2.10 Phoenix accounts: operator as Admin; Glen Bernan as Viewer. Confirm
       as Viewer that annotations are visible and that delete and API-key
       controls are absent
+- [ ] 2.11 Before the focus groups: add the focus group testers' email
+      addresses to the Cloudflare Access *Allow* policy for the ATLAS app
+      (`atlas-hansard.dhass.org`), not to `phoenix.dhass.org`, which stays
+      limited to the operator and Glen Bernan (2.8)
 
 ## 3. Code and configuration
 
