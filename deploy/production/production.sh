@@ -243,7 +243,7 @@ if [ -d "$APP_DIR/frontend" ]; then
     cd $APP_DIR/frontend
     
     export NODE_OPTIONS="--max_old_space_size=4096"
-    npm install && npm run build
+    npm ci && npm run build
     
     if [ -d "$APP_DIR/frontend/dist" ]; then
         echo "✅ Frontend built successfully"

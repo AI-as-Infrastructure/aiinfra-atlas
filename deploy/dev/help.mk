@@ -35,7 +35,7 @@ help-d:
 	@echo "This target cleans up the development environment:"
 	@echo "1. Stops the FastAPI server"
 	@echo "2. Removes the virtual environment"
-	@echo "3. Cleans up node_modules and package-lock.json"
+	@echo "3. Cleans up node_modules (keeps the tracked package-lock.json)"
 	@echo "4. Removes build artifacts"
 	@echo "5. Cleans up telemetry database"
 	@echo ""

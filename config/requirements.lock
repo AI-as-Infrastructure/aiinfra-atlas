@@ -113,6 +113,8 @@ cycler==0.12.1
     # via matplotlib
 dataclasses-json==0.6.7
     # via langchain-community
+defusedxml==0.7.1
+    # via nltk
 deprecated==1.2.18
     # via limits
 distro==1.9.0

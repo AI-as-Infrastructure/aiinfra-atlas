@@ -143,7 +143,7 @@ if ! command -v npm &> /dev/null; then
 fi
 
 # Install Node.js dependencies
-npm install --loglevel=warn
+npm ci --loglevel=warn
 
 # Return to project root
 cd "$PROJECT_ROOT"

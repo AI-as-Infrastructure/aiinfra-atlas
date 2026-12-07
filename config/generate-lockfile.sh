@@ -28,10 +28,17 @@ ${PYTHON_BINARY} -m venv .venv_temp
 
 echo "Installing dependencies from config/requirements.txt..."
 .venv_temp/bin/pip install --upgrade pip
-.venv_temp/bin/pip install -r "$PROJECT_ROOT/config/requirements.txt"
+.venv_temp/bin/pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r "$PROJECT_ROOT/config/requirements.txt"
 
 echo "Generating comprehensive lock file with all dependencies..."
-.venv_temp/bin/pip freeze > "$PROJECT_ROOT/config/requirements.lock"
+# Keep the index lines: torch is pinned to its +cpu build, which only the
+# PyTorch index serves
+{
+    echo "--index-url https://download.pytorch.org/whl/cpu"
+    echo "--extra-index-url https://pypi.org/simple"
+    echo
+    .venv_temp/bin/pip freeze
+} > "$PROJECT_ROOT/config/requirements.lock"
 
 echo "Cleaning up temporary environment..."
 rm -rf .venv_temp

@@ -404,11 +404,11 @@ cd $APP_DIR/frontend
 
 # Clean up any previous builds
 echo "Cleaning up previous builds..."
-rm -rf dist node_modules package-lock.json
+rm -rf dist node_modules
 
 # Install dependencies 
 echo "Installing dependencies..."
-npm install
+npm ci
 
 # Generate environment file for staging
 echo "Setting up frontend environment variables..."
