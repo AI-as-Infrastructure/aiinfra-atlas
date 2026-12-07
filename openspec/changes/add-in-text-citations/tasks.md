@@ -94,6 +94,18 @@ lists cannot be recovered for comparison.
 - [ ] 5.2 Tag v0.5.0 on the commit prod ran for 4.2; publish the GitHub release
 - [ ] 5.3 Record the Zenodo DOI in `CITATION.cff`, ReadMe and the release notes
 - [x] 5.4 Note in `release-inter-rater-v0-4-0` Task 4.5 that it is superseded here
+- [ ] 5.5 `CITATION.cff`: `version: 0.5.0` and `date-released:` the GitHub
+      release date (currently `0.4.0` / `2026-10-30`). Keep the concept DOI as
+      the identifier, as for v0.4.0; confirm the author list and ORCIDs
+- [ ] 5.6 `ReadMe.md` "Major Releases": add a v0.5.0 line above v0.4.0, in the
+      same form — release URL and version DOI
+- [ ] 5.7 Archive the OpenSpec changes, once each one's remaining tasks are done:
+      `update-phoenix-self-hosted` and `add-in-text-citations` after the
+      release (`openspec archive <id>`). `release-inter-rater-v0-4-0` and
+      `update-inter-rater-reviewer-ux` wait for their post-session tasks, and
+      `release-inter-rater-v0-4-0` must archive first: the reviewer UX change
+      adds to the `inter-rater` capability it creates. Run
+      `openspec validate --strict` after each
 
 ## 6. Study provenance
 
