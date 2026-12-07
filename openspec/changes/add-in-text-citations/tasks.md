@@ -24,7 +24,7 @@ lists cannot be recovered for comparison.
       Pure logic unit-tested (21 tests); neither has yet run against Phoenix
 - [x] 1.6b Study-integrity assessment recorded in `proposal.md`; release
       renumbered v0.5.0; reviewer briefing and gates added to `docs/inter_rater.md`
-- [ ] 1.7 Merge PR #80 to `main`
+- [x] 1.7 Merge PR #80 to `main` (2026-12-07, `2369c4e`)
 
 ## 2. Deploy
 
