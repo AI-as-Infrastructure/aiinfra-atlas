@@ -28,8 +28,14 @@ No participant has rated yet, so the study pool can still be reseeded.
   `[1]`..`[n]` and render in-text references as links that open that citation.
   Shared code in `frontend/src/utils/citationRefs.js`.
 - **Supersedes Task 4.5 of `release-inter-rater-v0-4-0`** ("Do not seed again"):
-  the study pool is reseeded with the new prompt and released as v0.4.1. v0.4.0
-  and its DOI stay as they are.
+  the study pool is reseeded with the new prompt and released as **v0.5.0**.
+  v0.4.0 and its DOI stay as they are. A minor rather than patch version,
+  because every answer changes: the system under evaluation is different, and
+  a patch number would imply to anyone citing it that it is not.
+- Two read-only gates before participants: `make citation-check` (every answer
+  cites, every reference links, every cited quotation appears in the document
+  it cites, no reference list) and `make citation-compare` (the reseeded pool
+  serves the same passages as v0.4.0, so the #79 control is intact).
 
 ## Impact
 
@@ -41,7 +47,51 @@ No participant has rated yet, so the study pool can still be reseeded.
 - Behaviour: every answer changes. Sessions seeded before and after this change
   are not comparable; the v0.4.0 study pool is discarded.
 - Operations: prod deploy, two reseeds (Glen's test seed, then the final pool),
-  `ATLAS_VERSION` bump, tag v0.4.1 with a new Zenodo DOI, `CITATION.cff` and
+  `ATLAS_VERSION` bump, tag v0.5.0 with a new Zenodo DOI, `CITATION.cff` and
   release notes.
 - Constraint: `CITATION_LIMIT` must be at least `SEARCH_K` (true for every
   shipped target), or the model can cite numbers the list does not show.
+
+## Study integrity
+
+Assessed 2026-12-07, before any participant has rated. Recorded here because
+the timing is what makes this a design change rather than a retrospective
+adjustment, as with the #79 decision of 2026-09-17.
+
+**Why it strengthens the instrument.** Two of the six scales presuppose
+citations attached to claims: Corpus Fidelity ("are all claims … supported by a
+Hansard citation?") and Citation Quality ("does each citation support the
+specific claim it is *attached to*?"). The v0.4.0 answers attached nothing, so
+reviewers had to reconstruct which passage supported which sentence, and those
+two scales would have measured reviewer search effort as much as answer
+quality. In-text citations make the system produce what the rubric already
+asks about. The efficiency gain is the removal of work the instrument should
+not have required. Uncited sentences also become visible, which helps Corpus
+Fidelity.
+
+**What changes, and is disclosed in the paper:**
+
+1. **The system under evaluation.** Findings describe RAG with in-text
+   citations. Not comparable with v0.3.0-era feedback; the v0.4.0 pool is
+   discarded unrated rather than mixed.
+2. **Anchoring.** A linked `[n]` looks authoritative, and reviewers may check
+   only the cited passage. The full list stays visible, and the reviewer
+   briefing states that a citation link is the model's claim, not a verified
+   fact (`docs/inter_rater.md`).
+3. **The #79 control.** Citations are easier to open, so the 1895 and 1501
+   dates are more likely to be noticed. The control remains valid — it was
+   fixed before any data — but its detection rate now partly reflects the
+   interface.
+
+**Conditions** (tasks 3.0, 3.3, 4.3, 4.3a):
+
+- 100/100 on `make citation-check`, decided in advance. Any failure means
+  reseed, not exception. The final prompt wording was never sampled: the
+  14/14 in PR #80 used the first wording, and 0 failures in 14 is consistent
+  with a true failure rate up to about 20%.
+- Cited quotations verified against their documents. Links make a reworded
+  quotation or wrong number more credible, which is the one way this change
+  could lower the quality of what reviewers see.
+- The reseeded pool serves the same passages as v0.4.0. Retrieval is
+  unchanged, so it should; `make citation-compare` confirms it, and with it
+  that the #79 defect passages are still served.

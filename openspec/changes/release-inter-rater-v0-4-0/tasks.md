@@ -242,7 +242,7 @@ Done 2026-10-30 (AEDT) on prod at `021f4d8`, after confirming
 - [x] **Task 4.5**: Do not seed again after this point. Re-seeding changes the
       cohort fingerprint and reassigns every reviewer slot
       *Superseded by `add-in-text-citations`: the pool is reseeded with the
-      in-text citation prompt before any participant rates, and released as v0.4.1.*
+      in-text citation prompt before any participant rates, and released as v0.5.0.*
 
 ## 5. Tag and release
 

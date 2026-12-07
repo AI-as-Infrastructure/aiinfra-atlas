@@ -109,6 +109,15 @@ The harness enforces the rating-allocation math, but a good study outcome depend
 
 2. **Reviewer briefing and rubric.** The 6 Likert scales (corpus fidelity, citation quality, relevance, coherence, uncertainty, historical contextualisation — see Evaluation Fields below) need consistent interpretation across raters, or IRR will be artificially depressed. Provide written rubrics with concrete examples for each scale point and run a short calibration session — ideally rating 2–3 sample prompts together — before launch.
 
+   Brief reviewers on in-text citations (see *In-text citations* below). Each
+   answer cites its sources as `[n]`, linked to the numbered list beneath it.
+   Corpus Fidelity and Citation Quality are rated against those attachments:
+   is each claim cited, and does each cited passage support the claim it is
+   attached to? Say explicitly that **a citation link is the model's claim, not
+   a verified fact**. Opening `[3]` shows what the model pointed at, not
+   whether it was the right passage, and the full list remains available for
+   checking claims against passages the answer did not cite.
+
    Also tell reviewers what the two non-success messages mean, because they look
    similar and call for opposite responses:
 
@@ -151,7 +160,7 @@ The harness enforces the rating-allocation math, but a good study outcome depend
 
 9. **Schedule and fatigue.** At 5–10 minutes per prompt, 20 prompts is 100–200 minutes per reviewer. Encourage reviewers to split this across two sittings rather than rush through in one — rating quality degrades with fatigue. The per-user quota is derived from Phoenix annotations, so reviewers can resume without receiving extra work.
 
-10. **Reproducibility for the paper.** Record at study launch: the exact commit SHA, the active test target (LLM provider, model name, temperature), the vector store version, and the Phoenix project name. Replication requires the same code, the same RAG configuration, and the same prompt pool.
+10. **Reproducibility for the paper.** Record at study launch: the exact commit SHA, the active test target (LLM provider, model name, temperature), the vector store version, the Phoenix project name, and the `citation-check` / `citation-compare` counts for the final pool. Replication requires the same code (including the system prompt's citation instruction), the same RAG configuration, and the same prompt pool.
 
 ## Configuration Guidelines
 
@@ -219,7 +228,7 @@ With `SESSIONS_PER_USER=20`: **100-200 minutes per user**
 
 ## Operational checks
 
-Two make targets. Both resolve the env file the same way `make seed` does
+All resolve the env file the same way `make seed` does
 (`ENV_FILE` > `.env.development` > `.env.production`).
 
 ```bash
@@ -270,6 +279,46 @@ application's virtualenv or replace its runtime dependencies. The cache is
 accepted only when it is owned by the current user, is not group/world writable,
 and its pinned imports resolve from that directory; incomplete installations are
 repaired before use. Override the location with `RATER_LOAD_DEPS_DIR` if required.
+
+```bash
+ENV_FILE=config/.env.production make citation-check
+```
+
+Read-only. Gates a freshly seeded pool before anyone signs in. Reads the pool
+through the allocator's own reader, so it checks exactly what reviewers are
+served, and fails if any answer:
+
+- has no `[n]` citation;
+- cites a number its citation list does not have (the frontend leaves it as
+  plain text, so the reviewer cannot follow it);
+- writes its own reference list;
+- attributes a quotation to a document that does not contain it. Each
+  ellipsis-separated fragment is matched on letters and digits only, so case,
+  punctuation and line-break hyphenation do not count. A failure names the
+  document the words actually come from, if any.
+
+It also fails if `CITATION_LIMIT < SEARCH_K`, which would let the model cite
+documents the list omits. Prints counts and the qa_id and question of each
+failing answer, never answer text. Quotations with no citation, and quoted
+terms under four words, are counted but not failed.
+
+**Set the pass bar before seeding.** For a study pool it is 100% compliant;
+a failure means reseed, not exception. Answers are sampled at temperature
+0.7, so a reseed draws new ones — do not hand-pick.
+
+```bash
+ENV_FILE=config/.env.production make citation-snapshot OUT=~/pool_before.json CONTROL_YEAR=1901
+ENV_FILE=config/.env.production make citation-compare BASELINE=~/pool_before.json CONTROL_YEAR=1901
+```
+
+A reseed regenerates the answers but should not change retrieval. `snapshot`
+records each prompt's citation list (a hash of each passage and its date, in
+order) **before the old project is deleted** — afterwards it cannot be
+recovered. `compare` matches prompts by question text, since qa_ids change on
+every seed, and fails if any prompt is missing or serves different passages.
+`CONTROL_YEAR` additionally counts citations dated in any other year, which is
+how a metadata defect carried in the passages (such as #79) is shown to be
+still present. The snapshot holds question text, hashes and dates only.
 
 ## Analysing the annotations
 
@@ -325,6 +374,11 @@ and re-seed for the clean run), or set matching pilot values temporarily, e.g.
 `INTER_RATER_SESSIONS_PER_USER=5` for a 5-prompt pool.
 
 The script targets `localhost:8000` directly, so `AUTH_METHOD=cloudflare` stays on for public traffic the entire time — no maintenance window is required.
+
+After seeding, and before anyone signs in: `make citation-check`, then
+`make rater-check`. When replacing an existing pool, run `make citation-snapshot`
+**before** deleting it and `make citation-compare` after reseeding. See
+*Operational checks*.
 
 ### Sizing
 
@@ -554,6 +608,34 @@ The system self-balances:
   never a size cap or timeout, which could lift the mask before propagation
   completes.
 
+## In-text citations
+
+Answers cite the retrieved passages in the text, IEEE style: `[n]` after every
+quotation and every sentence stating what a document says, where `n` is the
+passage's position in the context. The citation list sent with the answer is
+built from the same documents in the same order, so `[3]` in the answer is
+citation 3 in the list — in the chat view, in Phoenix, and in the reviewer's
+playback. The instruction is `CITATION_GUIDELINES` in
+`backend/modules/system_prompts.py`; the links are made by
+`frontend/src/utils/citationRefs.js`, shared by `ChatHistory.vue` and
+`InterRaterPlayback.vue`.
+
+- Both views number their lists `[1]`..`[n]`. `[3]`, `[3][7]`, `[3, 7]` and
+  `[3-5]` become links that open the citation; a number outside the list, or
+  inside a link or code, stays text.
+- Compliance is a property of the model, not guaranteed by the code. Older
+  models followed the instruction unreliably. Because study answers are fixed
+  at seed time, compliance is verified on the whole pool with
+  `make citation-check` rather than assumed.
+- Requires `CITATION_LIMIT >= SEARCH_K`. True for every shipped target.
+
+Study consequences, from the `add-in-text-citations` proposal (2026-12-07,
+before any participant rated): it is what makes Corpus Fidelity and Citation
+Quality rateable as worded, since both presuppose citations attached to
+claims. It also changes the system under evaluation — sessions seeded before
+and after it are not comparable — and a linked `[n]` can anchor a reviewer on
+the cited passage, which the briefing addresses.
+
 ## Anonymity & Privacy
 - Anonymous IDs: `anonymous_id_service` hashes the Cognito `sub` with an environment-specific salt, producing `anon_<16-hex>` IDs
 - No client IP collection/logging/export
@@ -565,8 +647,10 @@ The system self-balances:
 The rubric shipped in `InterRaterPlayback.vue` and `ExtendedFeedback.vue` uses these
 six Likert scales, in this order:
 
-1. **Corpus Fidelity** (1–5) — groundedness in the retrieved corpus
-2. **Citation Quality** (1–5)
+1. **Corpus Fidelity** (1–5) — groundedness in the retrieved corpus; are
+   claims about the records cited?
+2. **Citation Quality** (1–5) — does each in-text `[n]` support the claim it is
+   attached to?
 3. **Relevance** (1–5)
 4. **Coherence** (1–5) — well-reasoned and argued response
 5. **Uncertainty** (1–5) — flags contested interpretations, gaps, ambiguity
@@ -749,6 +833,12 @@ python3 -c "import json,os; d=json.load(open(os.environ['INTER_RATER_POOL_MANIFE
   Redis is unreachable — check the backend log for "Cannot establish current pool".
 
 ## Recent Fixes
+
+### 2026-12 (December)
+- **In-text citations** (PR #80, `add-in-text-citations`): answers cite `[n]`,
+  linked to a numbered citation list in chat and reviewer views. New gates:
+  `make citation-check`, `make citation-snapshot`, `make citation-compare`.
+  Released as v0.5.0; the v0.4.0 study pool is discarded unrated
 
 ### 2026-01 (January)
 - ✅ **Numbered Annotations**: Inter-rater annotations now show as `[inter-rating-1]`, `[inter-rating-2]`, `[inter-rating-3]` instead of generic `[Inter-rater]` (GitHub issue #43)

@@ -43,6 +43,13 @@ is not proof.)
 
 Confirm `ATLAS_VERSION` is the version under test. Must be set before `make seed`.
 
+## D3a — Answers cite and the citations hold
+
+After `make seed`, before any sign-in: `make citation-check` passes 100%. When
+the seed replaces a pool, `make citation-compare` against the snapshot taken
+before deletion reports every prompt identical. See *Operational checks* in
+`inter_rater.md`.
+
 ## D4 — Identities authenticate
 
 Log in at `<APP_URL>` with each identity to be used, including the Part 2
@@ -191,6 +198,12 @@ Open the first item — question, answer, and sources.
 - Each scale has a small ⓘ next to it. Hover your mouse over one. Does a
   definition appear? ______ (This is the check we most need — please try it on
   two or three different scales.)
+- The answer has small numbers in square brackets, like **[3]**. Click one. Does
+  it open source 3 from the list below, and does the quoted or described
+  material appear in it? ______ Try two or three. Any that point at the wrong
+  source, or a number with no source? ______
+- Did the numbers make the sources quicker or slower to check than you
+  expected? ______
 - Hover over one of the numbered sources under the answer. Does a box appear,
   and can you read all of it, or is any part cut off at the edge of the
   screen? ______
