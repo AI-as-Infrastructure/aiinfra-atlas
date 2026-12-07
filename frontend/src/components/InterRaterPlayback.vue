@@ -29,7 +29,8 @@
           </div>
           <div class="section-content">
             <div class="content-text">
-              <div class="content" v-html="renderMarkdown(session.answer)"></div>
+              <!-- In-text [n] citations link to the numbered list below -->
+              <div class="content" v-html="renderMarkdown(session.answer, session.citations)" @click="onCitationRefClick"></div>
               
               <div v-if="session.citations && session.citations.length > 0" class="citations-section">
                 <hr class="my-4">
@@ -45,12 +46,12 @@
                     @mouseenter="showCitationCard(citation, $event)"
                     @mouseleave="scheduleHideCitationCard"
                   >
-                    <a 
-                      href="#" 
-                      @click.prevent="showCitationModal(citation)" 
+                    <a
+                      href="#"
+                      @click.prevent="showCitationModal(citation, cIndex + 1)"
                       class="citation-link"
                     >
-                      {{ getCitationLabel(citation) }}
+                      <span class="citation-number">[{{ cIndex + 1 }}]</span> {{ getCitationLabel(citation) }}
                     </a>
                     <div v-if="hoveredCitation === citation" class="citation-tooltip" :class="{ 'is-ready': citationCardReady }" :style="citationCardStyle">
                       <div class="citation-tooltip-content">
@@ -412,7 +413,7 @@
       <div class="modal-background" @click="selectedCitation = null"></div>
       <div class="modal-card">
         <header class="modal-card-head">
-          <p class="modal-card-title">Citation Details</p>
+          <p class="modal-card-title">Citation<span v-if="selectedCitationNumber"> [{{ selectedCitationNumber }}]</span></p>
           <button class="delete" aria-label="close" @click="selectedCitation = null"></button>
         </header>
         <section class="modal-card-body" v-if="selectedCitation">
@@ -481,7 +482,7 @@
             >
               <div class="citation-header">
                 <h6 class="citation-title">{{ getCitationLabel(citation) }}</h6>
-                <span class="citation-index">#{{ index + 1 }}</span>
+                <span class="citation-index">[{{ index + 1 }}]</span>
               </div>
               <div class="citation-content">
                 <p>{{ getCitationText(citation) }}</p>
@@ -511,6 +512,7 @@ import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import InfoTooltip from './InfoTooltip.vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { linkCitationRefs, citeRefNumber } from '@/utils/citationRefs'
 
 // Configure marked for consistent markdown rendering
 marked.setOptions({
@@ -520,10 +522,16 @@ marked.setOptions({
   sanitize: false
 })
 
-// Function to render markdown content (sanitized to prevent XSS)
-function renderMarkdown(content) {
+// Function to render markdown content (sanitized to prevent XSS); in-text [n]
+// references become links to the numbered citation list
+function renderMarkdown(content, citations = []) {
   if (!content) return ''
-  return DOMPurify.sanitize(marked(content))
+  const list = citations || []
+  return linkCitationRefs(DOMPurify.sanitize(marked(content)), list.length, n => citationTitle(list[n - 1], n))
+}
+
+function citationTitle(citation, n) {
+  return `[${n}] ${getCitationLabel(citation)} — ${truncateText(getCitationText(citation), 160)}`
 }
 
 // Function to truncate text
@@ -776,8 +784,17 @@ export default {
 
 
     // Citation modal functions
-    const showCitationModal = (citation) => {
+    const selectedCitationNumber = ref(null)
+    const showCitationModal = (citation, number = null) => {
       selectedCitation.value = citation
+      selectedCitationNumber.value = number
+    }
+
+    // Click on an in-text [n] opens that citation
+    const onCitationRefClick = (event) => {
+      const n = citeRefNumber(event)
+      const citation = n && props.session.citations?.[n - 1]
+      if (citation) showCitationModal(citation, n)
     }
 
     const showAllCitationsModal = () => {
@@ -839,7 +856,9 @@ export default {
       scheduleHideCitationCard,
       hideCitationCard,
       showCitationModal,
-      showAllCitationsModal
+      showAllCitationsModal,
+      selectedCitationNumber,
+      onCitationRefClick
     }
   }
 }
@@ -1020,6 +1039,25 @@ export default {
   font-size: 0.9rem;
   display: inline-block;
   vertical-align: top;
+}
+
+/* In-text [n] references inside the rendered answer (v-html, so :deep) */
+.content :deep(a.cite-ref) {
+  font-size: 0.78em;
+  vertical-align: super;
+  line-height: 0;
+  text-decoration: none;
+  color: #1a5276;
+  margin-left: 1px;
+  cursor: pointer;
+}
+.content :deep(a.cite-ref:hover) {
+  text-decoration: underline;
+}
+.citation-number {
+  font-variant-numeric: tabular-nums;
+  color: #1a5276;
+  margin-right: 0.15em;
 }
 
 .citation-link {

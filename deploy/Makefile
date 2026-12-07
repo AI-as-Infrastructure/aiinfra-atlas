@@ -8,7 +8,7 @@ STACK_NAME ?= atlas-prod
 DOMAIN_NAME ?= atlas.aiinfra.org
 
 # Development Targets
-.PHONY: b f d rater-check rater-load
+.PHONY: b f d rater-check rater-load citation-check citation-snapshot citation-compare
 b: ## Start backend development server
 	@./deploy/dev/scripts/start_backend.sh
 
@@ -191,6 +191,24 @@ rater-check: ## Read-only pre-flight for inter-rating: pool saturation, cohort s
 		echo ""; \
 		if [ $$rc -ne 0 ]; then echo "One or more checks FAILED (see above)."; fi; \
 		exit $$rc
+
+citation-check: ## Read-only: every pooled answer cites [n] that link, cited quotations match their document, no reference list
+	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
+	@$(resolve_seed_env); \
+		.venv/bin/python utils/scripts/citation_compliance_check.py
+
+CONTROL_YEAR ?=
+citation-snapshot: ## Record the pool's citation lists to OUT=<file> before a reseed (CONTROL_YEAR=1901 counts off-year dates)
+	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
+	@if [ -z "$(OUT)" ]; then echo "ERROR: set OUT=<file>"; exit 1; fi
+	@$(resolve_seed_env); \
+		.venv/bin/python utils/scripts/pool_citation_snapshot.py snapshot --out "$(OUT)" $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
+
+citation-compare: ## Compare the pool's citation lists against BASELINE=<file> from citation-snapshot
+	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
+	@if [ -z "$(BASELINE)" ]; then echo "ERROR: set BASELINE=<file>"; exit 1; fi
+	@$(resolve_seed_env); \
+		.venv/bin/python utils/scripts/pool_citation_snapshot.py compare --baseline "$(BASELINE)" $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
 
 rater-load: ## Run the inter-rater load test (production env and isolated pytest deps by default)
 	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
