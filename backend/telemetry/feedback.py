@@ -250,11 +250,19 @@ def format_faults_list(faults: Dict[str, bool]) -> List[str]:
         return []
     return [fault_type for fault_type, is_present in faults.items() if is_present]
 
-async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str = None) -> bool:
+# Seconds between retries when Phoenix has not yet stored the span (404).
+# Spans are queryable ~1s after an answer ends, longer under load.
+MISSING_SPAN_RETRY_DELAYS = (0.5, 1.0, 2.0, 3.0, 4.0)
+
+
+async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str = None,
+                                 retry_missing_span: bool = False) -> bool:
     """
     Submit feedback as a span annotation to Phoenix using their span annotations API.
 
     Formats the span ID as a 16-character lowercase hexadecimal string as required by Phoenix.
+    retry_missing_span retries a 404 while Phoenix ingests a just-finished
+    answer; feedback can arrive within a second of it.
     """
 
     import os
@@ -846,13 +854,19 @@ async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str =
     
     # Submit the annotation using async httpx client
     try:
+        delays = MISSING_SPAN_RETRY_DELAYS if retry_missing_span else ()
         async with httpx.AsyncClient() as client:
-            response = await client.post(
-                annotation_endpoint,
-                headers=headers,
-                json=payload,
-                timeout=30.0  # Use a longer timeout
-            )
+            for attempt in range(len(delays) + 1):
+                response = await client.post(
+                    annotation_endpoint,
+                    headers=headers,
+                    json=payload,
+                    timeout=30.0  # Use a longer timeout
+                )
+                if response.status_code != 404 or attempt == len(delays):
+                    break
+                logger.info(f"Span {span_id} not yet in Phoenix; retrying in {delays[attempt]}s")
+                await asyncio.sleep(delays[attempt])
 
         if response.status_code == 200:
             logger.info(f"Successfully submitted annotation for span {span_id}")
@@ -884,7 +898,8 @@ async def associate_feedback_with_spans(session_id: str, qa_id: str, feedback_da
         if response_span_id:
 
             # Submit annotation to Phoenix using the response span
-            success = await submit_span_annotation(response_span_id, feedback_data, qa_id)
+            success = await submit_span_annotation(response_span_id, feedback_data, qa_id,
+                                                   retry_missing_span=True)
             if success:
                 logger.info(f"Feedback annotation submitted to response span for session {session_id}, qa_id {qa_id}")
                 return True
@@ -901,7 +916,8 @@ async def associate_feedback_with_spans(session_id: str, qa_id: str, feedback_da
                 return False
 
             # Submit annotation to Phoenix using the QA span as fallback
-            success = await submit_span_annotation(qa_span_id, feedback_data, qa_id)
+            success = await submit_span_annotation(qa_span_id, feedback_data, qa_id,
+                                                   retry_missing_span=True)
             if success:
                 logger.info(f"Feedback annotation submitted to QA span for session {session_id}, qa_id {qa_id}")
                 return True
