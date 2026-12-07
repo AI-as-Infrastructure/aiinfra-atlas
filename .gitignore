@@ -4,6 +4,8 @@ config/.env.development.feature
 config/.env.development.main
 config/.env.staging
 config/.env.production
+# Backups of env files hold the same secrets
+config/.env*.bak*
 config/dev_certs
 create/txt/output/*
 letsencrypt/
