@@ -205,6 +205,10 @@ are run by the operator.
       rating across 16 gunicorn workers. Expect no lost or duplicated
       annotations, no write errors, and acceptable latency; watch SQLite write
       contention and Phoenix memory. Needs a small load script; none exists
+      *Script 2026-12-08:* `make phoenix-load`
+      (`utils/scripts/phoenix_load_test.py`, `docs/load_testing.md`). Passed
+      against a local server at small scale (10 answers, 4 reviewers: 240/240
+      annotations, no duplicates, no errors). Prod run still to do
 - [ ] 4.8 Feedback and inter-rating annotations land in Phoenix end to end:
       covered by `add-in-text-citations` 3.4 (feedback) and 3.5 (inter-rating),
       which run against this server

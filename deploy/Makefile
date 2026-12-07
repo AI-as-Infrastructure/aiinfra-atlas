@@ -8,7 +8,7 @@ STACK_NAME ?= atlas-prod
 DOMAIN_NAME ?= atlas.aiinfra.org
 
 # Development Targets
-.PHONY: b f d rater-check rater-load citation-check citation-snapshot citation-compare
+.PHONY: b f d rater-check rater-load citation-check citation-snapshot citation-compare phoenix-load
 b: ## Start backend development server
 	@./deploy/dev/scripts/start_backend.sh
 
@@ -209,6 +209,14 @@ citation-compare: ## Compare the pool's citation lists against BASELINE=<file> f
 	@if [ -z "$(BASELINE)" ]; then echo "ERROR: set BASELINE=<file>"; exit 1; fi
 	@$(resolve_seed_env); \
 		.venv/bin/python utils/scripts/pool_citation_snapshot.py compare --baseline "$(BASELINE)" $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
+
+phoenix-load: ## Load test ATLAS -> Phoenix writes on a throwaway project, then delete it (ARGS="--think 5" etc.)
+	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
+	@ENV_FILE="$${ENV_FILE:-config/.env.production}"; \
+		if [ ! -f "$$ENV_FILE" ]; then echo "ERROR: ENV_FILE=$$ENV_FILE not found"; exit 1; fi; \
+		echo "Using $$ENV_FILE"; \
+		set -a; . "$$ENV_FILE" || exit 1; set +a; \
+		.venv/bin/python utils/scripts/phoenix_load_test.py $(ARGS)
 
 rater-load: ## Run the inter-rater load test (production env and isolated pytest deps by default)
 	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi

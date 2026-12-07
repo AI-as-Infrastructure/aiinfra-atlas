@@ -244,3 +244,34 @@ Add new metric collection in `utils/metrics.py` and update report generation in 
 ---
 
 The load testing framework provides realistic user simulation with sophisticated question generation, dual success rate tracking, and comprehensive performance analysis while maintaining system stability and meaningful test results.
+## Phoenix write path (`make phoenix-load`)
+
+Locust exercises the app; `make phoenix-load` exercises the self-hosted
+Phoenix server it writes to (`utils/scripts/phoenix_load_test.py`). Run it on
+the prod host. It needs no LLM calls and no auth changes.
+
+```bash
+make phoenix-load                      # study peak, no think time
+make phoenix-load ARGS="--think 5"     # reviewers pause ~5s between ratings
+make phoenix-load ARGS="--keep"        # keep the project to inspect it in the UI
+```
+
+It creates a project named `ATLAS-LoadTest-<timestamp>` (and refuses one that
+already exists), then:
+
+1. sends 100 answer traces of six spans each through the OTLP exporter, with
+   the app's headers and a realistic references payload, 16 at a time;
+2. starts 20 reviewers together, each submitting 20 ratings back to back; each
+   rating is one POST of six annotations to `/v1/span_annotations?sync=true`,
+   named and allocated as in the study (4 ratings per answer);
+3. sends 40 more answers during the burst.
+
+It passes when no write fails, every response span becomes queryable, the
+annotation count is exactly ratings × 6, no (span, name) pair appears twice and
+every answer has 4 distinct rating numbers. It reports latency (p50/p95/max),
+Phoenix memory (`systemctl show phoenix`) and database growth, then deletes the
+project with `PHOENIX_ADMIN_API_KEY`. Sizes are flags: `--answers`,
+`--reviewers`, `--sessions`, `--max-ratings`, `--background`, `--workers`.
+
+It tests Phoenix, not the app's Redis allocation gate; `make rater-load` covers
+that.
