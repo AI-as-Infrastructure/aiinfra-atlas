@@ -20,6 +20,8 @@ from typing import Dict, List, Any, Optional, Set
 
 import httpx
 
+from backend.services.phoenix_endpoint import phoenix_endpoint
+
 logger = logging.getLogger(__name__)
 
 # Annotation names that represent original user feedback (not inter-rater)
@@ -86,9 +88,6 @@ class AnnotationsCache:
 
     def __init__(self):
         self.project_name = os.getenv("INTER_RATER_PROJECT") or os.getenv("PHOENIX_PROJECT_NAME")
-        self._phoenix_endpoint = os.getenv(
-            "PHOENIX_COLLECTOR_ENDPOINT", "https://app.phoenix.arize.com"
-        )
 
         # span_id -> list of raw annotation dicts
         self._by_span: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -509,6 +508,10 @@ class AnnotationsCache:
         logger.info(
             f"Annotations background refresh started (every {self.REFRESH_INTERVAL}s)"
         )
+
+    @property
+    def _phoenix_endpoint(self) -> str:
+        return phoenix_endpoint()
 
     def _get_headers(self) -> Dict[str, str]:
         """Auth headers for Phoenix REST API."""

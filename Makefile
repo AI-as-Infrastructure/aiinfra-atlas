@@ -18,6 +18,13 @@ backup-prod: venv ## Backup full prod project contents (env loaded from config/.
 	PHOENIX_ENV_FILE=config/.env.production \
 	$(VENV_DIR)/bin/python utils/scripts/phoenix_backup_prod.py
 
+# Local Phoenix for development (production runs the `phoenix` systemd service)
+.PHONY: phoenix
+phoenix: venv ## Run a local Phoenix server on 127.0.0.1:6006 (data in data/phoenix, auth off)
+	@mkdir -p data/phoenix
+	PHOENIX_HOST=127.0.0.1 PHOENIX_PORT=6006 PHOENIX_WORKING_DIR=data/phoenix \
+	$(VENV_DIR)/bin/phoenix serve
+
 # System health check
 .PHONY: health
 health: ## Run comprehensive system health check

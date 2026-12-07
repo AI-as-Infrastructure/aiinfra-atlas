@@ -1,6 +1,6 @@
 # ATLAS Telemetry System
 
-This document provides an overview of the telemetry system used in ATLAS, which is built on top of OpenTelemetry and integrates with Phoenix Arize for observability.
+This document provides an overview of the telemetry system used in ATLAS, which is built on top of OpenTelemetry and sends traces to a self-hosted Phoenix server (open-source Arize Phoenix). Phoenix also stores user feedback and every inter-rater rating, so it is the study's database as well as the observability tool.
 
 ## Core Telemetry Files
 
@@ -8,7 +8,7 @@ This document provides an overview of the telemetry system used in ATLAS, which 
 
 The foundation of all telemetry operations in ATLAS:
 
-- Initializes the telemetry system with Phoenix Arize
+- Initializes the telemetry system with Phoenix
 - Provides the `create_span` function which is the basis for all span creation
 - Manages trace context propagation and extraction
 - Handles session management via the `using_session` context manager
@@ -110,9 +110,64 @@ Notes:
 - Overlap and unique counts help gauge the complementarity between dense and lexical results prior to fusion.
 - Per-side candidates are sized to preserve recall (typically >= 10× search_k).
 
+## Self-hosted Phoenix
+
+Phoenix Cloud closed in late November 2026. ATLAS now runs Phoenix itself
+(OpenSpec change `update-phoenix-self-hosted`).
+
+**Service.** `phoenix.service` on the production host runs
+`.venv/bin/phoenix serve` from the app's own virtualenv, so server and client
+are the same pinned `arize-phoenix` version. `gunicorn` and `llm-worker`
+require it and start after it. `deploy/phoenix_service.sh` installs it; `make cf`
+and `make p` call that script.
+
+| | |
+|---|---|
+| Listens | `127.0.0.1:6006` (HTTP) |
+| Data | `/var/lib/atlas-phoenix/phoenix.db` (SQLite), mode 700 |
+| JWT secret | `/etc/atlas/phoenix.env`, root-only, generated on first deploy |
+| Network | `IPAddressAllow=localhost`, `IPAddressDeny=any`; UFW drops inbound |
+
+Phoenix's gRPC receiver (4317) binds every interface whatever `PHOENIX_HOST`
+says, and can only be turned off by making the server read-only. The unit's
+`IPAddressDeny` is what keeps it local. Do not remove it.
+
+**ATLAS settings.** Two only:
+
+```bash
+PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006"
+PHOENIX_API_KEY="<system key from the Phoenix UI>"
+```
+
+There is no fallback URL: an unset endpoint stops startup. Do not set
+`PHOENIX_CLIENT_HEADERS` or `OTEL_EXPORTER_OTLP_HEADERS`. The exporter's header
+is built from `PHOENIX_API_KEY` and URL-encoded; an unencoded `Bearer <key>`
+is silently dropped by OpenTelemetry, and its warning prints the key into the
+log.
+
+**Access.** The UI is published at `https://phoenix.dhass.org` through the
+Cloudflare tunnel, behind a Cloudflare Access application for that exact
+hostname. Its policy names individual people approved by the study's ethics
+approval — not a domain or group. Behind it, each person has their own Phoenix
+account: the operator is Admin, everyone else Viewer (read-only, no API keys).
+Access covers every path, so the REST API is no more exposed than the UI.
+
+- *Adding someone:* add their email to the Access policy **and** create their
+  Phoenix account as Viewer. Only people the ethics approval permits to see
+  participant data.
+- *Checking coverage:*
+  `curl -s -o /dev/null -w '%{http_code}' https://phoenix.dhass.org/.well-known/cloudflare-access-protected-resource/`
+  must return `200`. A `404` means the route is open: fix it before anything else.
+- *Operator fallback* when Cloudflare is down:
+  `ssh -N -L 6006:127.0.0.1:6006 -p 2223 localhost`, then `http://localhost:6006`.
+
+**Development.** `make phoenix` runs a local server on `127.0.0.1:6006` with
+data in `data/phoenix/` and authentication off; any non-empty `PHOENIX_API_KEY`
+then works.
+
 ## Viewing Telemetry Data
 
-Telemetry data is sent to Phoenix Arize, where you can:
+Telemetry data is sent to Phoenix, where you can:
 
 - View RAG pipeline traces
 - See document operations in detail
@@ -142,7 +197,7 @@ export TELEMETRY_ENABLED=false
 export TELEMETRY_ENABLED=true
 ```
 
-When `TELEMETRY_ENABLED=false`, no telemetry data is collected or sent to Phoenix/Arize regardless of user preferences.
+When `TELEMETRY_ENABLED=false`, no telemetry data is collected or sent to Phoenix regardless of user preferences.
 
 ### 2. UI Control (Administrator)
 
@@ -170,7 +225,7 @@ This setting is copied to `frontend/.env` during build via `config/generate_vue_
 - **Purpose**: Allows users to control their own data collection
 
 **Privacy Toggle Behavior**:
-- **Privacy "Off"**: User's data is collected and sent to Phoenix/Arize
+- **Privacy "Off"**: User's data is collected and sent to Phoenix
 - **Privacy "On"**: User's data is not collected or sent (privacy enabled)
 
 ### How Privacy Control Works
@@ -197,7 +252,7 @@ Context variable set to "user telemetry disabled"
     ↓
 All telemetry operations become no-ops for this user
     ↓
-No data sent to Phoenix/Arize for this user
+No data sent to Phoenix for this user
 ```
 
 ### Control Hierarchy
@@ -225,7 +280,7 @@ TELEMETRY_ENABLED=true
 VITE_TELEMETRY_ENABLED=false
 ```
 - Users don't see Privacy toggle
-- All users' data goes to Phoenix/Arize
+- All users' data goes to Phoenix
 - Telemetry cannot be disabled by individual users
 
 **Scenario 3: No telemetry at all**

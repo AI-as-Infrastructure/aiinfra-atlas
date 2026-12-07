@@ -2,17 +2,21 @@
 """
 Phoenix backup: export spans and feedback annotations (incl. UI "note") from Phoenix.
 
+Also takes an online copy of the Phoenix SQLite database first, so the server
+can be restored exactly; the parquet export is the analysis input.
+
 Usage (loads env from config/.env.production unless overridden):
   PHOENIX_PROJECT_BACKUPS="Project A,Project B" \
-  PHOENIX_API_KEY="system:..." \
-  PHOENIX_SPACE_ID="atlas" \
+  PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006" \
+  PHOENIX_API_KEY="..." \
+  PHOENIX_DB_PATH="/var/lib/atlas-phoenix/phoenix.db" \
   python3 phoenix_backup_prod.py
 
 Common env vars:
   PHOENIX_PROJECT_BACKUPS       Comma-separated project names or IDs (required).
-  PHOENIX_SPACE_ID              Phoenix space ID. Default: atlas
-  PHOENIX_BASE_URL              Phoenix base URL (overrides space ID). Default: https://app.phoenix.arize.com/s/{PHOENIX_SPACE_ID}
-  PHOENIX_API_KEY               API key (colons are OK). Uses Bearer auth.
+  PHOENIX_COLLECTOR_ENDPOINT    Self-hosted Phoenix server (required).
+  PHOENIX_API_KEY               System API key. Uses Bearer auth.
+  PHOENIX_DB_PATH               Phoenix SQLite database file (required).
   PHOENIX_ENV_FILE              .env path (default: config/.env.production)
   PHOENIX_BACKUP_DIR            Base folder for backups (relative to $HOME if relative).
   PHOENIX_BACKUP_ROOT           Advanced: absolute path to use directly as backup root.
@@ -124,17 +128,35 @@ def discover_projects() -> List[str]:
     print(f"[backup] Project(s): {', '.join(names)}")
     return names
 
+def backup_database(out_root: Path) -> None:
+    """Online copy of the Phoenix SQLite database: consistent while Phoenix runs."""
+    import sqlite3
+
+    src = os.getenv("PHOENIX_DB_PATH", "").strip()
+    if not src:
+        print("ERROR: PHOENIX_DB_PATH is not set; the database file is not backed up.", file=sys.stderr)
+        sys.exit(2)
+    if not Path(src).is_file():
+        print(f"ERROR: PHOENIX_DB_PATH={src} does not exist.", file=sys.stderr)
+        sys.exit(2)
+    ensure_dir(out_root)
+    dest = out_root / "phoenix.db"
+    with sqlite3.connect(f"file:{src}?mode=ro", uri=True) as source, sqlite3.connect(dest) as target:
+        source.backup(target)
+    with sqlite3.connect(dest) as check:
+        result = check.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        print(f"ERROR: database copy failed integrity check: {result}", file=sys.stderr)
+        sys.exit(3)
+    print(f"[backup] Database: {dest} ({dest.stat().st_size // 1024} KB, integrity ok)")
+
+
 def init_client() -> "Client":
     api_key = os.getenv("PHOENIX_API_KEY", "").strip()
-    base_url_override = os.getenv("PHOENIX_BASE_URL", "").strip()
-
-    # Use PHOENIX_BASE_URL if provided, otherwise construct from PHOENIX_SPACE_ID
-    if base_url_override:
-        base_url = base_url_override
-    else:
-        # Default to atlas space (generic default for open source)
-        space_id = os.getenv("PHOENIX_SPACE_ID", "atlas").strip()
-        base_url = f"https://app.phoenix.arize.com/s/{space_id}"
+    base_url = os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "").strip().strip('"').rstrip("/")
+    if not base_url:
+        print("ERROR: PHOENIX_COLLECTOR_ENDPOINT is not set.", file=sys.stderr)
+        sys.exit(2)
 
     print(f"[backup] Using Phoenix endpoint: {base_url}")
 
@@ -272,6 +294,7 @@ def main() -> None:
     root = (BACKUP_ROOT / day_dir).resolve()
     ensure_dir(root)
 
+    backup_database(root)
     client = init_client()
     projects = discover_projects()
 

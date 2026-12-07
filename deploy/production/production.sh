@@ -367,6 +367,9 @@ if [ $? -ne 0 ]; then
 fi
 sudo systemctl restart nginx
 
+# Phoenix first: gunicorn and llm-worker require it
+source "$APP_DIR/deploy/phoenix_service.sh"
+
 # Set up Gunicorn
 echo "Setting up Gunicorn..."
 
@@ -375,7 +378,8 @@ echo "Creating systemd service..."
 cat > /tmp/gunicorn.service << EOL
 [Unit]
 Description=Gunicorn instance for $APP_NAME
-After=network.target
+After=network.target phoenix.service
+Requires=phoenix.service
 
 [Service]
 User=$DEPLOY_USER
@@ -396,8 +400,8 @@ echo "Creating LLM worker service..."
 cat > /tmp/llm-worker.service << EOL
 [Unit]
 Description=Atlas LLM Background Worker
-After=network.target redis-server.service
-Requires=redis-server.service
+After=network.target redis-server.service phoenix.service
+Requires=redis-server.service phoenix.service
 
 [Service]
 User=$DEPLOY_USER

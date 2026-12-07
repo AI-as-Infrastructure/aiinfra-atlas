@@ -286,12 +286,13 @@ async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str =
         formatted_span_id = str(span_id)
     
     
-    phoenix_endpoint = os.getenv('PHOENIX_COLLECTOR_ENDPOINT', 'https://app.phoenix.arize.com')
+    from backend.services.phoenix_endpoint import phoenix_endpoint as _phoenix_endpoint
+    phoenix_endpoint = _phoenix_endpoint()
     # Use synchronous processing to get immediate feedback. For POST, use non-project path.
     annotation_endpoint = f"{phoenix_endpoint}/v1/span_annotations?sync=true"
     
     def get_phoenix_headers():
-        """Get headers for Phoenix API calls using Bearer authentication (spaces format)."""
+        """Get headers for Phoenix API calls using Bearer authentication."""
         headers = {"Content-Type": "application/json"}
 
         # Use PHOENIX_API_KEY with Bearer authentication

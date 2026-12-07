@@ -31,7 +31,7 @@ ATLAS is built using the following technologies:
 - Chroma DB
 - LangChain
 - OpenTelemetry
-- Phoenix Arize (optional) 
+- Phoenix (self-hosted, open-source Arize Phoenix) 
 
 Other dependencies include: Python virtual environments (`venv`), NVM, Sentence Transformers for embeddings, `rank-bm25` for BM25 lexical search (hybrid mode), and optional LLM providers (OpenAI, Anthropic, Ollama, etc.).
 

@@ -151,27 +151,24 @@ REDIS_MAX_MEMORY_MB=1024
 TELEMETRY_ENABLED=true             # Enable/disable telemetry
 PHOENIX_PROJECT_NAME=ATLAS-Dev
 
-# Phoenix Spaces Configuration
-# Created by AIINFRA (https://aiinfra.anu.edu.au) - configure for your own Phoenix space
-# PHOENIX_SPACE_ID: Your Phoenix space identifier (e.g., 'atlas', 'research', etc.)
-PHOENIX_SPACE_ID=atlas
-PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/atlas"
-PHOENIX_API_KEY="<DEFAULT>"
-PHOENIX_CLIENT_HEADERS="Authorization=Bearer <DEFAULT>"
+# Self-hosted Phoenix (production: the `phoenix` service; development: `make phoenix`)
+PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006"
+PHOENIX_API_KEY="<DEFAULT>"       # system key from the Phoenix UI
+PHOENIX_DB_PATH=data/phoenix/phoenix.db
 
-# OpenTelemetry configuration
-OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <DEFAULT>"
+# OpenTelemetry configuration (headers are built from PHOENIX_API_KEY)
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 OTEL_RESOURCE_ATTRIBUTES="service.name=atlas,project.name=ATLAS-Dev"
 ```
 
-**Phoenix Spaces Architecture:**
-- **Space = Organizational Boundary**: A Phoenix space provides isolation for your research project
-- **Projects within Space**: Different environments use different project names:
-  - `ATLAS-Dev`, `ATLAS-Staging`, `ATLAS-Prod` (example naming)
-- **Authentication**: Use Bearer token authentication obtained from Phoenix Cloud settings
-- **Finding Your Space**: Log into Phoenix Cloud and check the URL structure: `https://app.phoenix.arize.com/s/{space-id}/projects`
-- **Getting Started**: Create a space at https://app.phoenix.arize.com and generate API keys from settings
+**Phoenix:**
+- `PHOENIX_COLLECTOR_ENDPOINT` is the only location setting, used by every
+  component. Unset, the app refuses to start; there is no fallback URL.
+- Do not set `PHOENIX_CLIENT_HEADERS` or `OTEL_EXPORTER_OTLP_HEADERS`. An
+  unencoded `Bearer <key>` is dropped by OpenTelemetry and printed into logs.
+- Different environments use different `PHOENIX_PROJECT_NAME` values
+  (`ATLAS-Dev`, `ATLAS-Staging`, `ATLAS-Prod`).
+- Service, access and accounts: [telemetry.md](telemetry.md#self-hosted-phoenix).
 
 ### Feedback and UI Features
 

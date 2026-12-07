@@ -113,11 +113,11 @@ ATLAS uses "test targets" to configure LLM models and parameters:
 - Current target set via `TEST_TARGET` environment variable
 
 ### Phoenix Telemetry Configuration
-ATLAS uses Phoenix Arize for LLM observability and telemetry. The default configuration is generic for open source use:
-- **PHOENIX_SPACE_ID**: Set to `atlas` by default - customize for your Phoenix space
+ATLAS uses a self-hosted Phoenix server (open-source Arize Phoenix) for telemetry, feedback and inter-rater storage. Phoenix Cloud closed in late 2026.
+- **Service**: `phoenix.service` on the production host, from the app virtualenv, bound to `127.0.0.1:6006`; `make phoenix` locally
+- **PHOENIX_COLLECTOR_ENDPOINT** is the only location setting (no fallback); **PHOENIX_API_KEY** the only credential. Do not set `PHOENIX_CLIENT_HEADERS`
 - **PHOENIX_PROJECT_NAME**: Uses generic `ATLAS-Dev`, `ATLAS-Staging`, `ATLAS-Prod` naming
-- **Configuration**: All environment files use Bearer token authentication for Phoenix Cloud spaces
-- Users should create their own Phoenix space and update environment variables accordingly
+- **UI access**: `phoenix.dhass.org`, behind a Cloudflare Access application naming individual approved people; Phoenix accounts per person (Viewer unless operator). See `docs/telemetry.md`
 
 ## Documentation
 

@@ -38,12 +38,12 @@ class PhoenixAPIClient:
         # env-var parsing issues (URL-encoding) and version-mismatch problems.
         try:
             from phoenix import Client
-            endpoint = os.getenv("PHOENIX_COLLECTOR_ENDPOINT")
+            from backend.services.phoenix_endpoint import phoenix_endpoint
+            endpoint = phoenix_endpoint()
             api_key = os.getenv("PHOENIX_API_KEY")
-            if endpoint and api_key:
-                self.client = Client(endpoint=endpoint, headers={"Authorization": f"Bearer {api_key}"})
-            else:
-                self.client = Client()
+            if not api_key:
+                raise ValueError("PHOENIX_API_KEY is not set")
+            self.client = Client(endpoint=endpoint, headers={"Authorization": f"Bearer {api_key}"})
             self.has_phoenix_client = True
             logger.info("Phoenix client initialized successfully")
         except ImportError as e:

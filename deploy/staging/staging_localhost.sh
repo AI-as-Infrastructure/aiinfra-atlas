@@ -306,7 +306,6 @@ WorkingDirectory=$APP_DIR
 Environment="PATH=$APP_DIR/.venv/bin"
 Environment="PYTHONPATH=$APP_DIR"
 # Pass Phoenix telemetry environment variables to the worker
-Environment="PHOENIX_CLIENT_HEADERS=$(grep PHOENIX_CLIENT_HEADERS $APP_DIR/config/.env.staging | cut -d'=' -f2-)"
 Environment="PHOENIX_PROJECT_NAME=$(grep PHOENIX_PROJECT_NAME $APP_DIR/config/.env.staging | cut -d'=' -f2-)"
 Environment="ENVIRONMENT=staging"
 
@@ -444,13 +443,12 @@ find ./dist -name "*.css" -type f
 # Verify Phoenix environment variables are properly set for the API
 echo "Verifying Phoenix API variables..."
 cd $APP_DIR
-echo "Phoenix API key: $(grep PHOENIX_CLIENT_HEADERS config/.env.staging)"
+grep -q "^PHOENIX_API_KEY=." config/.env.staging && echo "Phoenix API key: set" || echo "Phoenix API key: NOT SET"
 echo "Phoenix project: $(grep PHOENIX_PROJECT_NAME config/.env.staging)"
 echo "Phoenix endpoint: $(grep PHOENIX_COLLECTOR_ENDPOINT config/.env.staging)"
 
 # Ensure Python environment has access to Phoenix variables
 cd $APP_DIR
-echo "export PHOENIX_CLIENT_HEADERS=\"$(grep PHOENIX_CLIENT_HEADERS config/.env.staging | cut -d'=' -f2-)\"" >> .venv/bin/activate
 echo "export PHOENIX_PROJECT_NAME=\"$(grep PHOENIX_PROJECT_NAME config/.env.staging | cut -d'=' -f2-)\"" >> .venv/bin/activate
 echo "export PHOENIX_COLLECTOR_ENDPOINT=\"$(grep PHOENIX_COLLECTOR_ENDPOINT config/.env.staging | cut -d'=' -f2-)\"" >> .venv/bin/activate
 

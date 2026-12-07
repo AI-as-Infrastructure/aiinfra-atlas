@@ -275,6 +275,9 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
 echo "Nginx configured: 127.0.0.1:80 -> static files + proxy to 127.0.0.1:8000"
 
+# Phoenix first: gunicorn and llm-worker require it
+source "$APP_DIR/deploy/phoenix_service.sh"
+
 # ---- SYSTEMD SERVICES ----
 echo "Creating systemd services..."
 sudo mkdir -p /var/log/$APP_NAME
@@ -283,8 +286,8 @@ sudo mkdir -p /var/log/$APP_NAME
 cat > /tmp/gunicorn.service << EOL
 [Unit]
 Description=Gunicorn instance for $APP_NAME (Cloudflare Tunnel)
-After=network.target redis-server.service
-Requires=redis-server.service
+After=network.target redis-server.service phoenix.service
+Requires=redis-server.service phoenix.service
 
 [Service]
 User=$DEPLOY_USER
@@ -305,8 +308,8 @@ EOL
 cat > /tmp/llm-worker.service << EOL
 [Unit]
 Description=Atlas LLM Background Worker (Cloudflare Tunnel)
-After=network.target redis-server.service
-Requires=redis-server.service
+After=network.target redis-server.service phoenix.service
+Requires=redis-server.service phoenix.service
 
 [Service]
 User=$DEPLOY_USER

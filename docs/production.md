@@ -111,17 +111,18 @@ AWS_ACCESS_KEY_ID=AKIA...
 AWS_SECRET_ACCESS_KEY=...
 ```
 
-**Observability (Arize Phoenix):**
+**Observability (self-hosted Phoenix):**
 ```bash
-# Phoenix Spaces Configuration
-# Configure for your own Phoenix space
-PHOENIX_SPACE_ID=atlas
-PHOENIX_API_KEY=your_phoenix_api_key
-PHOENIX_CLIENT_HEADERS="Authorization=Bearer your_phoenix_api_key"
+PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006"
+PHOENIX_API_KEY=<system key created in the Phoenix UI>
 PHOENIX_PROJECT_NAME=ATLAS-Prod
-PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/atlas"
+PHOENIX_DB_PATH=/var/lib/atlas-phoenix/phoenix.db
 ```
-**Note**: Create your own Phoenix space at https://app.phoenix.arize.com and configure these variables with your space ID and API keys. Different environments (Dev/Staging/Prod) should use different `PHOENIX_PROJECT_NAME` values within the same space.
+**Note**: The deploy installs and starts the `phoenix` service before the app.
+On a first deploy, open the Phoenix UI (see [telemetry.md](telemetry.md#self-hosted-phoenix)),
+change the default admin password, create a system API key, put it in
+`PHOENIX_API_KEY`, and redeploy. Different environments use different
+`PHOENIX_PROJECT_NAME` values.
 
 **Authentication (AWS Cognito):**
 ```bash
@@ -223,7 +224,7 @@ cat /opt/atlas/config/.env.production
 
 ### Performance Monitoring
 
-The application includes built-in telemetry when configured with Arize Phoenix. Monitor:
+The application includes built-in telemetry through the self-hosted Phoenix server. Monitor:
 - Response times
 - Error rates
 - LLM token usage

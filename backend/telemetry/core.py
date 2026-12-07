@@ -2,7 +2,7 @@
 Enhanced Telemetry Core for ATLAS Application
 
 This module provides the core telemetry functionality with Phoenix native tracing
-for proper span-level feedback association as recommended by Phoenix Arize.
+for proper span-level feedback association as recommended by Phoenix.
 """
 
 import os
@@ -40,7 +40,21 @@ _tracer = None
 _project_name = None
 _telemetry_enabled = True  # Track if telemetry is actually enabled
 
-@contextmanager  
+def otlp_headers(api_key: str, project_name: str) -> str:
+    """
+    OTEL_EXPORTER_OTLP_HEADERS value for Phoenix.
+
+    Header values in that variable must be URL-encoded. An unencoded
+    `Bearer <key>` is rejected, and OpenTelemetry's warning prints the whole
+    header, key included, into whatever log is attached.
+    """
+    from urllib.parse import quote
+
+    pairs = {"Authorization": f"Bearer {api_key}", "project_name": project_name}
+    return ",".join(f"{k}={quote(v, safe='')}" for k, v in pairs.items())
+
+
+@contextmanager
 def no_op_span():
     """Return a no-op context manager when telemetry is disabled"""
     class NoOpSpan:
@@ -88,51 +102,25 @@ def initialize_telemetry() -> bool:
     # Get Phoenix configuration from environment
     phoenix_endpoint = os.getenv("PHOENIX_COLLECTOR_ENDPOINT")
     _project_name = os.getenv("PHOENIX_PROJECT_NAME", "atlas-telemetry")
-    
-    # For Phoenix Arize Cloud, use PHOENIX_CLIENT_HEADERS
-    phoenix_client_headers = os.getenv("PHOENIX_CLIENT_HEADERS")
+    phoenix_api_key = os.getenv("PHOENIX_API_KEY")
 
-    # ---- Sanitize and ensure correct header format ----
-    if phoenix_client_headers:
-        # Remove any surrounding quotes/newlines and whitespace
-        phoenix_client_headers = phoenix_client_headers.strip().strip('"').strip("'").strip()
-
-        # Check if it's JSON format first
-        try:
-            import json
-            hdr_dict = json.loads(phoenix_client_headers)
-            if isinstance(hdr_dict, dict):
-                # Ensure the project_name field is present
-                hdr_dict["project_name"] = _project_name  # Always override with env value
-                phoenix_client_headers = ",".join(f"{k}={v}" for k, v in hdr_dict.items())
-        except json.JSONDecodeError:
-            # Header is already in comma-separated form; ensure project_name is present and correct
-            headers_dict = {}
-            for pair in phoenix_client_headers.split(","):
-                if "=" in pair:
-                    k, v = pair.split("=", 1)
-                    headers_dict[k.strip()] = v.strip()
-            
-            # Always set project_name from environment variable
-            headers_dict["project_name"] = _project_name
-            phoenix_client_headers = ",".join(f"{k}={v}" for k, v in headers_dict.items())
-    # ---------------------------------------------------
-    
+    # Returning False stops startup in app.py when telemetry is enabled.
     if not phoenix_endpoint:
-        logger.warning("PHOENIX_COLLECTOR_ENDPOINT not configured - telemetry will be disabled")
+        logger.error(
+            "PHOENIX_COLLECTOR_ENDPOINT is not set. Point it at the self-hosted "
+            "Phoenix server, e.g. http://127.0.0.1:6006"
+        )
         _telemetry_initialized = True  # Mark as initialized but disabled
         return False
-    
-    if not phoenix_client_headers:
-        logger.warning("PHOENIX_CLIENT_HEADERS not configured - telemetry will be disabled")
+
+    if not phoenix_api_key:
+        logger.error("PHOENIX_API_KEY is not set. Create a system key in the Phoenix UI")
         _telemetry_initialized = True  # Mark as initialized but disabled
         return False
 
     try:
-        # Set OTEL environment variables for Phoenix Arize Cloud
-        # According to Phoenix docs, use OTEL_EXPORTER_OTLP_HEADERS with api_key (underscore)
         os.environ["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] = f"{phoenix_endpoint}/v1/traces"
-        os.environ["OTEL_EXPORTER_OTLP_HEADERS"] = phoenix_client_headers
+        os.environ["OTEL_EXPORTER_OTLP_HEADERS"] = otlp_headers(phoenix_api_key, _project_name)
         os.environ["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf"
         # Append or update project.name in OTEL_RESOURCE_ATTRIBUTES without overwriting other attributes
         existing_attrs = os.environ.get("OTEL_RESOURCE_ATTRIBUTES", "")
@@ -183,7 +171,7 @@ def initialize_telemetry() -> bool:
         _tracer = tracer_provider.get_tracer("atlas.telemetry")
         _phoenix_session = True
 
-        logger.info(f"Phoenix Arize online tracing initialized for project: {_project_name}")
+        logger.info(f"Phoenix tracing initialized for project: {_project_name}")
         _telemetry_initialized = True
         return True
     except Exception as e:

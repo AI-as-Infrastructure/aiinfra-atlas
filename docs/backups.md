@@ -41,12 +41,10 @@ PHOENIX_PROJECT_BACKUPS=ATLAS-Prod
 # Required: Base backup directory
 PHOENIX_BACKUP_DIR=./data_backup
 
-# Required: Phoenix Spaces Configuration
-# Created by AIINFRA (https://aiinfra.anu.edu.au) - configure for your own Phoenix space
-PHOENIX_SPACE_ID=atlas
-PHOENIX_API_KEY="your_phoenix_api_key"
-PHOENIX_CLIENT_HEADERS="Authorization=Bearer your_phoenix_api_key"
-PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/atlas"
+# Required: the self-hosted Phoenix server and its database file
+PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006"
+PHOENIX_API_KEY="<system key>"
+PHOENIX_DB_PATH=/var/lib/atlas-phoenix/phoenix.db
 
 # Optional: Control what gets exported
 PHOENIX_EXPORT_ANNOTATIONS=true  # Include span annotations (default: true)
@@ -54,7 +52,15 @@ PHOENIX_EXPORT_DATASETS=true     # Include datasets (default: true)
 PHOENIX_EXPORT_CSV=true          # Export CSV in addition to Parquet (default: true)
 ```
 
-**Note**: Configure `PHOENIX_SPACE_ID` and `PHOENIX_PROJECT_BACKUPS` to match your Phoenix space and project names.
+**Note**: Each run first takes an online copy of the Phoenix database
+(`phoenix.db` in the dated folder, integrity-checked), then exports each
+project in `PHOENIX_PROJECT_BACKUPS` to parquet. The database copy restores the
+server exactly: stop `phoenix`, copy it over `PHOENIX_DB_PATH`, start
+`phoenix`. The parquet export is the analysis input. A missing
+`PHOENIX_DB_PATH` fails the run rather than skipping the copy.
+
+Backups to 2026-11-28 come from Phoenix Cloud and are parquet only; they are
+the archive of that period.
 
 ### Offsite Copy (Production)
 
@@ -263,9 +269,9 @@ The backup and analysis system supports ATLAS quality monitoring:
 ### Common Issues
 
 **Backup fails with authentication error:**
-- Check `PHOENIX_CLIENT_HEADERS` in your `.env.production` file
-- Verify API key is current and has required permissions
-- Test Phoenix connectivity: `curl -H "api_key=your_key" https://app.phoenix.arize.com/v1/traces`
+- Check `PHOENIX_API_KEY` in your `.env.production` file is a current system key
+- Check the server: `systemctl is-active phoenix`, then
+  `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6006/`
 
 **No data in backup files:**
 - Verify project names in `PHOENIX_PROJECT_BACKUPS` match Phoenix exactly
@@ -306,8 +312,8 @@ For additional support, see:
 - [Analysis Documentation](analysis.md) - Detailed analysis capabilities
 - [Configuration Guide](configuration.md) - Environment setup
 - [Production Deployment](production.md) - Production environment considerations
-- Verify `PHOENIX_CLIENT_HEADERS` contains correct API key
-- Check `PHOENIX_COLLECTOR_ENDPOINT` points to correct Phoenix instance
+- Verify `PHOENIX_API_KEY` is a current system key
+- Check `PHOENIX_COLLECTOR_ENDPOINT` is `http://127.0.0.1:6006`
 - Ensure API key has proper project access permissions
 
 **Cron backup not running:**
