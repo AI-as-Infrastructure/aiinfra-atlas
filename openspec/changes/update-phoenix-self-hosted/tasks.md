@@ -98,6 +98,8 @@ are run by the operator.
 - [ ] 2.10 Phoenix accounts: operator as Admin; Glen Bernan as Viewer. Confirm
       as Viewer that annotations are visible and that delete and API-key
       controls are absent
+      *2026-12-08:* Glen Bernan added as Viewer; operator uses `admin@localhost`
+      as Admin. Viewer check still to do
 - [ ] 2.11 Before the focus groups: add the focus group testers' email
       addresses to the Cloudflare Access *Allow* policy for the ATLAS app
       (`atlas-hansard.dhass.org`), not to `phoenix.dhass.org`, which stays
@@ -185,6 +187,12 @@ are run by the operator.
       yields `PhoenixSystemUser`. Creating projects and writing spans work.
       Blocks `add-in-text-citations` 3.1 until resolved. `ATLAS-SeedTest` kept
       for 4.7
+      *Fix 2026-12-08:* `seed_reset.py` now requires `PHOENIX_ADMIN_API_KEY`,
+      an Admin user's key (created by the operator as `admin@localhost`), and
+      no longer uses the system key. Template, `telemetry.md` and
+      `inter_rater.md` updated; test for the missing key. Suite: 179 passed,
+      the same 12 known failures. Retest on prod once the key is in
+      `.env.production`
 - [ ] 4.7 **Load test ATLAS → Phoenix.** `make rater-load` stubs Phoenix
       (it proves the Redis gate, not the write path), and Phoenix Cloud's
       capacity no longer applies. Against a throwaway project on the local

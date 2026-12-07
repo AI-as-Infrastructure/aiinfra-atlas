@@ -423,6 +423,7 @@ your Phoenix account); see [telemetry.md](telemetry.md#self-hosted-phoenix).
 Safety:
 - The script refuses to delete projects whose names contain "prod" or "production" unless `--force` is passed (`make seed-reset SEED_ARGS="--force --yes"`).
 - An exact project-name confirmation prompt is required unless `--yes` is passed.
+- Deletion needs an Admin user's API key in `PHOENIX_ADMIN_API_KEY`; Phoenix refuses the system key (`PHOENIX_API_KEY`) with 403. The script stops before prompting if it is unset.
 
 ### Behavior
 

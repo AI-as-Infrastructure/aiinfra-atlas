@@ -94,6 +94,8 @@ def _reset_env(monkeypatch, tmp_path, *, environment, project):
     monkeypatch.setenv("INTER_RATER_POOL_MANIFEST", str(manifest))
     monkeypatch.setenv("PHOENIX_COLLECTOR_ENDPOINT", "https://phoenix.invalid")
     monkeypatch.setenv("INTER_RATER_PROJECT", project)
+    monkeypatch.setenv("PHOENIX_API_KEY", "system-key")
+    monkeypatch.setenv("PHOENIX_ADMIN_API_KEY", "admin-key")
     if environment is None:
         monkeypatch.delenv("ENVIRONMENT", raising=False)
     else:
@@ -144,9 +146,26 @@ def test_reset_of_an_unprotected_project_is_unattended(monkeypatch, tmp_path):
 
     def _delete(url, **kwargs):
         deleted["url"] = url
+        deleted["auth"] = kwargs["headers"]["Authorization"]
         return _Response()
 
     monkeypatch.setattr(seed_reset.httpx, "delete", _delete)
 
     assert seed_reset.main() == 0
     assert deleted["url"].endswith("/v1/projects/ATLAS-SeedTest")
+    assert deleted["auth"] == "Bearer admin-key"
+
+
+def test_reset_without_an_admin_key_fails_before_deleting(monkeypatch, tmp_path):
+    """Phoenix refuses the system key for deletion, so it is never a fallback."""
+    _reset_env(monkeypatch, tmp_path, environment="development", project="ATLAS-SeedTest")
+    monkeypatch.delenv("PHOENIX_ADMIN_API_KEY")
+    monkeypatch.setattr(sys, "argv", ["seed_reset.py", "--yes"])
+
+    def _delete(url, **kwargs):
+        raise AssertionError("must not delete without the admin key")
+
+    monkeypatch.setattr(seed_reset.httpx, "delete", _delete)
+
+    with pytest.raises(SystemExit, match="PHOENIX_ADMIN_API_KEY"):
+        seed_reset.main()

@@ -132,12 +132,17 @@ Phoenix's gRPC receiver (4317) binds every interface whatever `PHOENIX_HOST`
 says, and can only be turned off by making the server read-only. The unit's
 `IPAddressDeny` is what keeps it local. Do not remove it.
 
-**ATLAS settings.** Two only:
+**ATLAS settings.**
 
 ```bash
 PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006"
 PHOENIX_API_KEY="<system key from the Phoenix UI>"
+PHOENIX_ADMIN_API_KEY="<Admin user's API key>"   # make seed-reset only
 ```
+
+`PHOENIX_ADMIN_API_KEY` is read only by `make seed-reset`. Phoenix 12.9.0
+treats a system key as role `SYSTEM`, not admin, so deleting a project with it
+returns 403. Create this key while signed in as the Admin user.
 
 There is no fallback URL: an unset endpoint stops startup. Do not set
 `PHOENIX_CLIENT_HEADERS` or `OTEL_EXPORTER_OTLP_HEADERS`. The exporter's header
@@ -165,7 +170,7 @@ Access covers every path, so the REST API is no more exposed than the UI.
 
 **Development.** `make phoenix` runs a local server on `127.0.0.1:6006` with
 data in `data/phoenix/` and authentication off; any non-empty `PHOENIX_API_KEY`
-then works.
+and `PHOENIX_ADMIN_API_KEY` then work.
 
 ## Viewing Telemetry Data
 

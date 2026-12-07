@@ -15,6 +15,10 @@ Safety:
   production project. Pass --force to override.
 - Prompts for confirmation unless --yes is passed. A protected target always
   prompts, so --yes --force cannot delete a live study unattended.
+
+Deleting a project needs an Admin user's API key in PHOENIX_ADMIN_API_KEY:
+Phoenix does not treat the application's system key (PHOENIX_API_KEY) as
+admin. Only this script reads the admin key.
 """
 
 from __future__ import annotations
@@ -65,11 +69,13 @@ def get_project_name() -> str:
 
 
 def get_headers() -> dict:
-    headers = {"Content-Type": "application/json"}
-    api_key = os.getenv("PHOENIX_API_KEY")
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    return headers
+    api_key = os.getenv("PHOENIX_ADMIN_API_KEY", "").strip()
+    if not api_key:
+        raise SystemExit(
+            "PHOENIX_ADMIN_API_KEY is not set: project deletion needs an Admin "
+            "user's API key (the system key in PHOENIX_API_KEY is refused)"
+        )
+    return {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
 
 
 def looks_like_prod(name: str) -> bool:
@@ -110,6 +116,7 @@ def main() -> int:
 
     endpoint = get_endpoint()
     project = get_project_name()
+    headers = get_headers()
 
     print(f"Phoenix endpoint: {endpoint}")
     print(f"Project to delete: {project}")
@@ -138,7 +145,7 @@ def main() -> int:
 
     url = f"{endpoint}/v1/projects/{project}"
     try:
-        r = httpx.delete(url, headers=get_headers(), timeout=30.0)
+        r = httpx.delete(url, headers=headers, timeout=30.0)
     except httpx.HTTPError as e:
         print(f"Request failed: {e}")
         return 1
