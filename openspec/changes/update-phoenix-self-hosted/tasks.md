@@ -65,21 +65,32 @@ are run by the operator.
       *Done 2026-12-07:* HTTP 200 on 127.0.0.1:6006; 6006 bound to loopback;
       4317 bound to `*` but a connection to it through the LAN address
       (192.168.0.101), even from the host itself, is blocked by the unit
-- [ ] 2.6 Sign in as admin, change the default admin password
+- [x] 2.6 Sign in as admin, change the default admin password
       (`admin@localhost` / `admin` in 12.9.0, flagged for reset), create a system
       API key for ATLAS. *System key created and installed 2026-12-07 (4.1).*
       Not by SSH port-forward: prod's sshd has `AllowTcpForwarding no`. Through
       `phoenix.dhass.org` (2.7–2.9)
-- [ ] 2.7 Cloudflare tunnel: add public hostname `phoenix.dhass.org` →
+      *Admin password changed by the operator 2026-12-07*
+- [x] 2.7 Cloudflare tunnel: add public hostname `phoenix.dhass.org` →
       `http://127.0.0.1:6006` on the existing tunnel
-- [ ] 2.8 Cloudflare Access: a self-hosted application for exactly
+      *Done 2026-12-07*
+- [x] 2.8 Cloudflare Access: a self-hosted application for exactly
       `phoenix.dhass.org`, policy *Allow* on the two named email addresses
       (operator, Glen Bernan) only — no domain or group rules. Create it
       **before** 2.7 takes traffic, or in the same sitting
-- [ ] 2.9 Verify coverage: `curl -s -o /dev/null -w '%{http_code}'
+      *Done 2026-12-07.* The route went live first with the Allow policy not
+      attached to an application for this hostname: for a short time the
+      Phoenix login page was public (check returned `404`, `/` served Phoenix
+      directly). Phoenix then held one test answer and the admin password had
+      been changed. Fixed by adding a self-hosted application for exactly
+      `phoenix.dhass.org` in the `d-hass` team, as for `atlas-hansard.dhass.org`
+- [x] 2.9 Verify coverage: `curl -s -o /dev/null -w '%{http_code}'
       https://phoenix.dhass.org/.well-known/cloudflare-access-protected-resource/`
       returns `200`; from a browser not signed in, Access asks for login on `/`
       and on `/v1/projects`
+      *Done 2026-12-07:* protection check `200`; `/`, `/v1/projects` and
+      `/v1/span_annotations` all `302` to `d-hass.cloudflareaccess.com` when
+      unauthenticated
 - [ ] 2.10 Phoenix accounts: operator as Admin; Glen Bernan as Viewer. Confirm
       as Viewer that annotations are visible and that delete and API-key
       controls are absent
