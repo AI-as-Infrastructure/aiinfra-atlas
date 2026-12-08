@@ -19,7 +19,8 @@ The project is under active development and makes heavy use of AI coding support
 
 - **Python:** 3.10 (required for backend and all scripts)
 - **Node.js:** 22.14.0 (required for frontend; enforced via .nvmrc and package.json)
-- **requirements.lock** is used at build time. The repo version could well have been generated on a Linux GPU-based system. Delete the file and run ```make l``` if necessary for your system.
+- **requirements.lock** is used at build time. It pins the production environment (Linux, CPU PyTorch). Regenerate with ```make l``` only if your system needs different builds.
+- **frontend/package-lock.json** is tracked; deploy scripts install with `npm ci`.
 
 
 ## Core Components

@@ -72,6 +72,7 @@ EMBEDDING_MODEL=Livingwithmachines/bert_1890_1900
 # Vector store settings
 CHROMA_PERSIST_DIRECTORY="backend/targets/chroma_db"
 CHROMA_COLLECTION_NAME="blert_1000"
+POOLING=mean                       # telemetry label; must match how the store was built
 
 # Multi-corpus support
 MULTI_CORPUS_VECTORSTORE=True
@@ -154,6 +155,7 @@ PHOENIX_PROJECT_NAME=ATLAS-Dev
 # Self-hosted Phoenix (production: the `phoenix` service; development: `make phoenix`)
 PHOENIX_COLLECTOR_ENDPOINT="http://127.0.0.1:6006"
 PHOENIX_API_KEY="<DEFAULT>"       # system key from the Phoenix UI
+PHOENIX_ADMIN_API_KEY="<DEFAULT>" # Admin user key; make seed-reset only
 PHOENIX_DB_PATH=data/phoenix/phoenix.db
 
 # OpenTelemetry configuration (headers are built from PHOENIX_API_KEY)
@@ -166,6 +168,8 @@ OTEL_RESOURCE_ATTRIBUTES="service.name=atlas,project.name=ATLAS-Dev"
   component. Unset, the app refuses to start; there is no fallback URL.
 - Do not set `PHOENIX_CLIENT_HEADERS` or `OTEL_EXPORTER_OTLP_HEADERS`. An
   unencoded `Bearer <key>` is dropped by OpenTelemetry and printed into logs.
+- `PHOENIX_ADMIN_API_KEY` is an Admin *user* key (profile page), read only by
+  `make seed-reset`. System keys cannot delete projects in Phoenix 12.9.
 - Different environments use different `PHOENIX_PROJECT_NAME` values
   (`ATLAS-Dev`, `ATLAS-Staging`, `ATLAS-Prod`).
 - Service, access and accounts: [telemetry.md](telemetry.md#self-hosted-phoenix).

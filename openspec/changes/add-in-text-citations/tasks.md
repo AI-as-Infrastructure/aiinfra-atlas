@@ -36,7 +36,7 @@ lists cannot be recovered for comparison.
 ## 2. Deploy
 
 - [ ] 2.1 Deploy `main` to prod; confirm an organic answer carries linked `[n]`
-- [ ] 2.2 Patch `ATLAS_VERSION` in place on prod to `Hansard 0.5.0` (never copy
+- [x] 2.2 (2026-12-08, by the user) Patch `ATLAS_VERSION` in place on prod to `Hansard 0.5.0` (never copy
       the env file over). Before any seeding: it stamps every seeded span
 
 ## 3. Test seed (Glen)

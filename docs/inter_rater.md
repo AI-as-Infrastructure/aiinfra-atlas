@@ -413,9 +413,9 @@ This design assumes paid reviewers with completion-linked payment so attrition i
 
 For iterative testing of the inter-rating UI, `make seed-reset` deletes the configured `INTER_RATER_PROJECT` from Phoenix entirely — sessions, annotations, the lot. Run `make seed` afterwards to restore the baseline. The reset workflow is intended for dedicated test projects (e.g. set `INTER_RATER_PROJECT=ATLAS-SeedTest` in your env file) so it doesn't disturb organic data.
 
-With self-hosted Phoenix the configured key is a system key, so deletion works
-through the API. (On Phoenix Cloud the prod key was user-level and the delete
-returned 403, which is why the v0.4.0 tasks delete in the UI.)
+Deletion needs `PHOENIX_ADMIN_API_KEY`, an Admin user key: Phoenix 12.9 does
+not treat system keys as admin, so `PHOENIX_API_KEY` gets a 403. The script
+fails before prompting if the admin key is unset.
 
 To look at the data, open `https://phoenix.dhass.org` (Cloudflare Access, then
 your Phoenix account); see [telemetry.md](telemetry.md#self-hosted-phoenix).

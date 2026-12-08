@@ -59,7 +59,7 @@ This document describes ATLAS's approach to data privacy: how identities are pro
 
 - **`AUTH_METHOD`**: Authentication mode -- `cognito`, `cloudflare`, or `none`. Set once; `VITE_AUTH_METHOD` is derived automatically at build time for the frontend.
 - **`ANONYMOUS_ID_SALT`**: Environment-specific salt for anonymous ID generation
-- **`PHOENIX_API_KEY` / `PHOENIX_CLIENT_HEADERS`**: Phoenix credentials (used only in headers; never logged)
+- **`PHOENIX_API_KEY` / `PHOENIX_ADMIN_API_KEY`**: Phoenix credentials (used only in headers; never logged)
 - **`TELEMETRY_ENABLED`**: Telemetry pipeline control; if disabled, feedback accepted but not exported
 - **`INTER_RATER_ENABLED`**: Enable inter-rater functionality (requires `AUTH_METHOD=cognito` or `AUTH_METHOD=cloudflare`)
 - **`ENVIRONMENT`**: Determines which .env file to load and isolates anonymous IDs

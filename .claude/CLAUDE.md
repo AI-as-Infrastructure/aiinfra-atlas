@@ -97,7 +97,7 @@ Note: Frontend dependencies are installed automatically - see Makefile for devel
 - **Vector Store**: ChromaDB with Sentence Transformers (BERT-based embeddings)
 - **Monitoring**: Phoenix (optional), comprehensive telemetry
 - **Deployment**: Python venv, NVM for Node.js version management
-- **Requirements**: System-specific requirements.lock (regenerate with `make l` if needed)
+- **Requirements**: exact pins; `requirements.lock` matches production (regenerate with `make l` only if needed). `frontend/package-lock.json` is tracked; install with `npm ci`
 
 ## Configuration
 
@@ -115,7 +115,8 @@ ATLAS uses "test targets" to configure LLM models and parameters:
 ### Phoenix Telemetry Configuration
 ATLAS uses a self-hosted Phoenix server (open-source Arize Phoenix) for telemetry, feedback and inter-rater storage. Phoenix Cloud closed in late 2026.
 - **Service**: `phoenix.service` on the production host, from the app virtualenv, bound to `127.0.0.1:6006`; `make phoenix` locally
-- **PHOENIX_COLLECTOR_ENDPOINT** is the only location setting (no fallback); **PHOENIX_API_KEY** the only credential. Do not set `PHOENIX_CLIENT_HEADERS`
+- **PHOENIX_COLLECTOR_ENDPOINT** is the only location setting (no fallback); **PHOENIX_API_KEY** the only app credential (`PHOENIX_ADMIN_API_KEY`, an Admin user key, is for `make seed-reset` only). Do not set `PHOENIX_CLIENT_HEADERS`
+- **Checks**: `make feedback-e2e` (feedback through the app into Phoenix) and `make phoenix-load` (write-path load test); both use throwaway projects
 - **PHOENIX_PROJECT_NAME**: Uses generic `ATLAS-Dev`, `ATLAS-Staging`, `ATLAS-Prod` naming
 - **UI access**: `phoenix.dhass.org`, behind a Cloudflare Access application naming individual approved people; Phoenix accounts per person (Viewer unless operator). See `docs/telemetry.md`
 

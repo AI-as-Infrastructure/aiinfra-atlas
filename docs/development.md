@@ -135,7 +135,7 @@ cd ..
 
 ```bash
 cd frontend
-npm install
+npm ci
 cd ..
 ```
 
@@ -379,7 +379,7 @@ nvm use 22.14.0
 # Clear npm cache if needed
 npm cache clean --force
 rm -rf frontend/node_modules
-cd frontend && npm install
+cd frontend && npm ci
 ```
 
 **4. Redis Connection Issues:**
