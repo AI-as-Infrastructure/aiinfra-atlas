@@ -556,7 +556,7 @@ pydantic-settings==2.11.0
     #   langchain-community
 pygments==2.19.2
     # via rich
-pyjwt[crypto]==2.14.0
+pyjwt[crypto]==2.15.1
     # via -r config/requirements.txt
 pyparsing==3.2.5
     # via matplotlib
