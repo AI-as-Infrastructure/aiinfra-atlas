@@ -70,7 +70,7 @@ lists cannot be recovered for comparison.
          *Written 2026-12-08* (`utils/scripts/rater_e2e_check.py`, 3 answers ×
          4 reviewers; adds forged-token, repeat and full-answer refusals and a
          no-email check). JWT path checked locally (valid accepted; wrong key,
-         wrong audience refused). **Not yet run on prod**
+         wrong audience refused). **PASS on prod 2026-12-08**; project deleted
       2. Switch the prod env to inter-rating mode, patched in place (reference:
          `~/env.production.before-normal-mode.*` on prod); the user restarts
       3. Tasks 3.1–3.3a below, then hand to Glen (3.5), then section 4
