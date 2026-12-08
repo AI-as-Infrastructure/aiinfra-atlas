@@ -66,7 +66,11 @@ lists cannot be recovered for comparison.
          scales with rationales and faults through the UI's endpoint; check
          history and stats; verify `[inter-rating-N] <scale>` annotations on
          the original spans, `rater-check` and `citation-check` on the small
-         pool; delete the project
+         pool; delete the project.
+         *Written 2026-12-08* (`utils/scripts/rater_e2e_check.py`, 3 answers ×
+         4 reviewers; adds forged-token, repeat and full-answer refusals and a
+         no-email check). JWT path checked locally (valid accepted; wrong key,
+         wrong audience refused). **Not yet run on prod**
       2. Switch the prod env to inter-rating mode, patched in place (reference:
          `~/env.production.before-normal-mode.*` on prod); the user restarts
       3. Tasks 3.1–3.3a below, then hand to Glen (3.5), then section 4

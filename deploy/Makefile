@@ -8,7 +8,7 @@ STACK_NAME ?= atlas-prod
 DOMAIN_NAME ?= atlas.aiinfra.org
 
 # Development Targets
-.PHONY: b f d rater-check rater-load citation-check citation-snapshot citation-compare phoenix-load feedback-e2e
+.PHONY: b f d rater-check rater-load citation-check citation-snapshot citation-compare phoenix-load feedback-e2e rater-e2e
 b: ## Start backend development server
 	@./deploy/dev/scripts/start_backend.sh
 
@@ -220,6 +220,16 @@ feedback-e2e: ## One real answer + feedback through the app, checked in Phoenix 
 		SCRATCH=$$($(FEEDBACK_PYTHON) utils/scripts/scratch_redis_url.py) || exit 1; \
 		echo "Scratch Redis: $${SCRATCH%%//*}//…/$${SCRATCH##*/}  (app keyspace untouched)"; \
 		FEEDBACK_E2E=1 REDIS_URL="$$SCRATCH" $(FEEDBACK_PYTHON) utils/scripts/feedback_e2e_check.py $(ARGS)
+
+rater-e2e: ## Seed, 4 reviewers rate through the app with test Cloudflare JWTs, checked in Phoenix (throwaway project, scratch Redis, temp manifest)
+	@if [ ! -x "$(FEEDBACK_PYTHON)" ]; then echo "ERROR: $(FEEDBACK_PYTHON) not found"; exit 1; fi
+	@ENV_FILE="$${ENV_FILE:-config/.env.production}"; \
+		if [ ! -f "$$ENV_FILE" ]; then echo "ERROR: ENV_FILE=$$ENV_FILE not found"; exit 1; fi; \
+		echo "Using $$ENV_FILE"; \
+		set -a; . "$$ENV_FILE" || exit 1; set +a; \
+		SCRATCH=$$($(FEEDBACK_PYTHON) utils/scripts/scratch_redis_url.py) || exit 1; \
+		echo "Scratch Redis: $${SCRATCH%%//*}//…/$${SCRATCH##*/}  (app keyspace untouched)"; \
+		RATER_E2E=1 REDIS_URL="$$SCRATCH" $(FEEDBACK_PYTHON) utils/scripts/rater_e2e_check.py $(ARGS)
 
 phoenix-load: ## Load test ATLAS -> Phoenix writes on a throwaway project, then delete it (ARGS="--think 5" etc.)
 	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi

@@ -8,6 +8,7 @@ config/.env.production
 config/.env*.bak*
 # Temporary env file written by make feedback-e2e
 config/.env.feedback-e2e
+config/.env.rater-e2e
 config/dev_certs
 create/txt/output/*
 letsencrypt/

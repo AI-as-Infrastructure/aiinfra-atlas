@@ -52,7 +52,7 @@ Then open `htmlcov/index.html` in your browser.
 
 ## End-to-end checks on the production host
 
-Two scripts check the write paths to self-hosted Phoenix. Both use a throwaway
+Three scripts check the write paths to self-hosted Phoenix. Both use a throwaway
 project they create, refuse one that exists, and delete it afterwards.
 
 - `make feedback-e2e` starts the app as a separate process (its own port,
@@ -62,7 +62,18 @@ project they create, refuse one that exists, and delete it afterwards.
   score. `ARGS="--immediate"` sends the feedback the moment the answer ends,
   exercising the retry for spans Phoenix has not stored yet. It refuses to run
   if the app is not tracing to the throwaway project. Inter-rater submissions
-  need an authenticated reviewer and are not covered.
+  are covered by `make rater-e2e`.
+- `make rater-e2e` does the same for inter-rating, with a temporary manifest
+  (never `data/seed_pool.json`). It seeds three real questions, then four
+  reviewers sign in with test Cloudflare Access JWTs: the app's JWKS fetch is
+  replaced with a test RSA key, so the real JWT check runs, and a token signed
+  with another key is refused. Each reviewer is allocated all three answers and
+  submits all six scales with rationales, a fault and its rationale as the
+  playback view does. It checks the refusals (repeat, full answer), history and
+  stats, then that every answer's response span holds one `[inter-rating-N]`
+  group per reviewer with the submitted values and no email, and runs the
+  `rater-check` and `citation-check` scripts on the small pool.
+  `ARGS="--answers N --reviewers M"` changes the design (kept balanced).
 - `make phoenix-load` is the study-peak write load
   ([load_testing.md](load_testing.md#phoenix-write-path-make-phoenix-load)).
 
