@@ -45,7 +45,9 @@ Confirm `ATLAS_VERSION` is the version under test. Must be set before `make seed
 
 ## D3a — Answers cite and the citations hold
 
-After `make seed`, before any sign-in: `make citation-check` passes 100%. When
+After `make seed`, before any sign-in: `make citation-check` passes 100%
+(every reference links, no reference lists); record its reported counts
+(answers without `[n]`, unverified quotations). When
 the seed replaces a pool, `make citation-compare` against the snapshot taken
 before deletion reports every prompt identical. See *Operational checks* in
 `inter_rater.md`.

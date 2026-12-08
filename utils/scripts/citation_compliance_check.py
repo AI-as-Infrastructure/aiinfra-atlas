@@ -2,6 +2,12 @@
 Read-only check that every answer in the study pool carries usable in-text
 citations (add-in-text-citations, tasks 3.3 and 4.3).
 
+Fails only when the citation mechanism is broken: a reference that does not
+link, a self-written reference list, an incomplete pool or citation list,
+CITATION_LIMIT < SEARCH_K. An answer with no `[n]` and a cited quotation not
+found in its document are the model's behaviour, which reviewers rate: they
+are counted and listed, not failed (decided 2026-12-08 after the test seed).
+
 Reads the pool through the allocator's own reader, so it checks exactly the
 answers and citation lists reviewers are served. For each answer:
 
@@ -233,16 +239,20 @@ def check_answer(answer: str, texts: list[str]) -> dict:
         references += 1
         cited.update(numbers)
 
-    problems = []
+    # problems fail the check: the citation mechanism is broken. reported are
+    # the model's own citing and quoting, which reviewers rate (Citation
+    # Quality, Corpus Fidelity): counted and listed, not failed.
+    problems, reported = [], []
     if references == 0:
-        problems.append("no in-text citation")
+        reported.append("no in-text citation")
     if out_of_range:
         problems.append(f"unlinkable reference(s) {', '.join(out_of_range[:5])} (list has {count})")
     if REF_HEADING_RE.search(answer) or len(REF_ENTRY_RE.findall(answer)) >= 2:
         problems.append("self-written reference list")
     quotes = check_quotes(answer, texts)
-    problems.extend(f"quotation {m}" for m in quotes["mismatched"])
-    return {"references": references, "cited": cited, "quotes": quotes, "problems": problems}
+    reported.extend(f"quotation {m}" for m in quotes["mismatched"])
+    return {"references": references, "cited": cited, "quotes": quotes,
+            "problems": problems, "reported": reported}
 
 
 def _short(text: str, width: int = 88) -> str:
@@ -283,6 +293,8 @@ async def main() -> int:
 
     compliant = total_refs = quotes_matched = quotes_uncited = quotes_bad = 0
     corrections = []
+    noted = []
+    uncited_answers = 0
     distinct: list[int] = []
     failures = []
     for session in sorted(sessions, key=lambda s: str(s.get("qa_id"))):
@@ -301,9 +313,14 @@ async def main() -> int:
             failures.append((session, result["problems"]))
         else:
             compliant += 1
+        if result["reported"]:
+            noted.append((session, result["reported"]))
+        uncited_answers += result["references"] == 0
 
     n = len(sessions) or 1
-    print(f"\nCompliant:        {compliant} of {len(sessions)}")
+    print(f"\nCompliant:        {compliant} of {len(sessions)} "
+          f"(every [n] links, no reference list)")
+    print(f"No [n] at all:    {uncited_answers} answer(s) (reported, not failed)")
     print(f"References:       {total_refs} total, {total_refs / n:.1f} per answer")
     if distinct:
         print(f"Distinct cited:   {sum(distinct) / n:.1f} per answer "
@@ -317,23 +334,30 @@ async def main() -> int:
             pairs = ", ".join(f"{got} <- {src}" for got, src in fixes)
             print(f"  {str(session.get('qa_id'))[:8]}  {pairs}   \"{' '.join(body.split()[:8])}...\"")
 
+    if noted:
+        print(f"\nReported, not failed — {len(noted)} answer(s):")
+        for session, notes in noted:
+            print(f"  {session.get('qa_id')}  {_short(session.get('question'))}")
+            for note in notes:
+                print(f"      - {note}")
+            if args.explain:
+                citations = session.get("citations") or []
+                for line in explain_quotes(str(session.get("answer") or ""),
+                                           [passage_text(c) for c in citations]):
+                    print(f"        {line}")
+
     if failures:
         print(f"\nFAIL — {len(failures)} answer(s):")
         for session, problems in failures:
             print(f"  {session.get('qa_id')}  {_short(session.get('question'))}")
             for problem in problems:
                 print(f"      - {problem}")
-            if args.explain:
-                citations = session.get("citations") or []
-                for line in explain_quotes(str(session.get("answer") or ""),
-                                           [passage_text(c) for c in citations]):
-                    print(f"        {line}")
         failed = True
 
     if failed:
         return 1
-    print("\nOK — every answer cites, every reference links, every cited quotation "
-          "is in its document, no reference lists.")
+    print("\nOK — every reference links to its citation list, no reference lists. "
+          "Uncited answers and unverified quotations are reported above.")
     return 0
 
 

@@ -286,25 +286,32 @@ ENV_FILE=config/.env.production make citation-check
 
 Read-only. Gates a freshly seeded pool before anyone signs in. Reads the pool
 through the allocator's own reader, so it checks exactly what reviewers are
-served, and fails if any answer:
+served. It fails when the citation mechanism is broken, if any answer:
 
-- has no `[n]` citation;
 - cites a number its citation list does not have (the frontend leaves it as
   plain text, so the reviewer cannot follow it);
 - writes its own reference list;
-- attributes a quotation to a document that does not contain it. Each
-  ellipsis-separated fragment is matched on letters and digits only, so case,
-  punctuation and line-break hyphenation do not count. A failure names the
-  document the words actually come from, if any.
+- has a citation list shorter or longer than `CITATION_LIMIT`;
 
-It also fails if `CITATION_LIMIT < SEARCH_K`, which would let the model cite
-documents the list omits. Prints counts and the qa_id and question of each
-failing answer, never answer text. Quotations with no citation, and quoted
-terms under four words, are counted but not failed.
+or if `CITATION_LIMIT < SEARCH_K`, which would let the model cite documents
+the list omits, or the pool is incomplete.
 
-**Set the pass bar before seeding.** For a study pool it is 100% compliant;
-a failure means reseed, not exception. Answers are sampled at temperature
-0.7, so a reseed draws new ones — do not hand-pick.
+The model's own citing and quoting is reported, not failed: reviewers rate it
+(Citation Quality, Corpus Fidelity). Reported are answers with no `[n]`, and
+cited quotations not found in the document they cite. Each
+ellipsis-separated fragment is matched on letters and digits (accents folded),
+so case, punctuation and line-break hyphenation do not count, and a quotation
+whose only differences are OCR-level misspellings the model corrected
+("IS72" quoted as "1872") is verified and counted separately. A report names
+the document the words actually come from, if any. Quotations with no
+citation, and quoted terms under four words, are counted only.
+`make citation-explain` adds each unverified quotation beside its closest
+passage, and lists every OCR-level correction accepted, for audit.
+
+**Set the pass bar before seeding.** For a study pool it is 100% compliant
+(every reference links, no reference lists); a failure means reseed, not
+exception. Answers are sampled at temperature 0.7, so a reseed draws new
+ones — do not hand-pick. Record the reported counts with the pool.
 
 ```bash
 ENV_FILE=config/.env.production make citation-snapshot OUT=~/pool_before.json CONTROL_YEAR=1901

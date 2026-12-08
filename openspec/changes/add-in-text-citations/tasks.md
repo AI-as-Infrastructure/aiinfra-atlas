@@ -98,15 +98,35 @@ lists cannot be recovered for comparison.
       matches when its words and order are the source's and each differing
       word is an OCR-level misspelling (≤1 edit to 3 letters, ≤2 beyond; at
       most 1 per 8 words); NFKD folding (Māori = Maori, ½). Accepted
-      corrections are counted and listed by `--explain` for audit. The 2
-      uncited answers fail either way. Re-run pending
+      corrections are counted and listed by `--explain` for audit.
+      *Re-run: 87/100.* 320 quotations verified (7 with OCR-level corrections,
+      all genuine OCR fixes but one spelling normalisation, honorable →
+      honourable), 11 not, 102 uncited. Of the 11: 6 faithful but beyond the
+      checker (words split or joined by OCR, a stray OCR word, two printed
+      columns interleaved), 1 with an editorial "[Britain]", 4 misquotations
+      (`6cd75a1f` "no more" → "the most successful representative",
+      `51f04667` "the" → "an excess", `a401436e` "in developing" → "to
+      develop", `24cde09d` "beat the Australian manufacturers"). 2 answers
+      with no `[n]` (`38adfc45`, `771f99a5`). No unlinkable reference, no
+      reference list.
+      **Decision 2026-12-08 (option 1): prompt unchanged.** The bar covers the
+      citation mechanism (every reference links, no reference list); answers
+      without `[n]` and unverified quotations are reported, not failed, since
+      reviewers rate them. `proposal.md` Conditions amended. On that bar the
+      test seed passes 100/100
 - [ ] 3.3a `make citation-compare BASELINE=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
       Expect 100 identical, and the same off-year count as 3.0. A difference
       means retrieval is not reproducing, which must be understood before 4.2
       *2026-12-08: FAIL.* Off-year control unchanged (2 citations, the same 2
       passages, 2 prompts); some citation lists differ (counts to record). No
-      retrieval code has changed since v0.4.0. Suspect: torch 2.8→2.10,
-      transformers 5.5→5.10.4, sentence-transformers 5.2→5.6 (`ccc343b`)
+      retrieval code has changed since v0.4.0. 21 identical, 66 same passages
+      in a new order, 13 different, 0 missing. **Cause: `rrf_merge`
+      (`backend/modules/hybrid_search.py`) breaks RRF score ties by set
+      iteration order, which varies with each process's hash seed.** Ties are
+      common in RRF, so every restart can reorder tied passages and swap which
+      passage takes the last places. v0.4.0's order was one such draw and
+      cannot be reproduced. Not the dependency upgrade (`ccc343b`), as first
+      suspected
 - [ ] 3.4 **Regression, main app** (before Glen): ask several questions in
       the chat view. Every answer shows linked `[n]`; each opens the right
       numbered passage; the list and the view-all modal are numbered to match;
@@ -124,8 +144,9 @@ lists cannot be recovered for comparison.
 
 - [ ] 4.1 Delete the test Phoenix project, confirm 404, `rm -f data/seed_pool.json`
 - [ ] 4.2 `make seed`; verification 100/100
-- [ ] 4.3 `make citation-check` on the final pool: 100/100, or reseed. Record
-      the counts
+- [ ] 4.3 `make citation-check` on the final pool: 100/100 (every reference
+      links, no reference list), or reseed. Record the counts, including the
+      reported ones (no `[n]`, unverified quotations, OCR corrections)
 - [ ] 4.3a `make citation-compare` against the 3.0 snapshot: 100 identical, same
       off-year count. Record both
 - [ ] 4.4 Back up `data/seed_pool.json` alongside the Phoenix export

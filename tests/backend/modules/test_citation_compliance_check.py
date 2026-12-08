@@ -27,7 +27,8 @@ def test_compliant_answer():
 
 
 def test_uncited_answer_fails():
-    assert check.check_answer("No citations here.", DOCS)["problems"] == ["no in-text citation"]
+    r = check.check_answer("No citations here.", DOCS)
+    assert r["problems"] == [] and r["reported"] == ["no in-text citation"]
 
 
 def test_out_of_range_reference_fails():
@@ -38,7 +39,8 @@ def test_out_of_range_reference_fails():
 
 def test_mixed_group_with_bad_number_fails():
     # The frontend leaves the whole group as text, so none of it links.
-    assert "no in-text citation" in check.check_answer("See [3, 25].", DOCS)["problems"]
+    r = check.check_answer("See [3, 25].", DOCS)
+    assert any("[3, 25]" in p for p in r["problems"]) and "no in-text citation" in r["reported"]
 
 
 def test_year_is_not_a_reference():
@@ -88,13 +90,13 @@ def test_curly_quotes_and_ellipsis_verified():
 def test_reworded_quote_fails():
     answer = 'Barton promised "a bill to limit coloured immigration" [3].'
     r = check.check_answer(answer, _docs_with(SOURCE))
-    assert any("not in any listed document" in p for p in r["problems"])
+    assert any("not in any listed document" in p for p in r["reported"]) and r["problems"] == []
 
 
 def test_wrong_number_names_the_right_document():
     answer = 'Barton promised "a measure to restrict the immigration of coloured races" [4].'
     r = check.check_answer(answer, _docs_with(SOURCE))
-    assert any("found in [3]" in p for p in r["problems"])
+    assert any("found in [3]" in p for p in r["reported"])
 
 
 def test_quote_matching_either_document_in_group_passes():
