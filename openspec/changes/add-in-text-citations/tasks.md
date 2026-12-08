@@ -50,9 +50,29 @@ lists cannot be recovered for comparison.
       citations dated outside 1901, 2 distinct passages, in 2 prompts**
       (`Wellington, 14th October, 1895`; `Tuesday, 8th October, 1501`). Of the
       481 defective chunks, the v0.4.0 pool served 2
+- [ ] 3.0a **Next session starts here (handover 2026-12-08).** State: prod
+      runs `6b0c225` in *normal* mode (`INTER_RATER_ENABLED=false`,
+      project Hansard-Prod); PyJWT 2.15.1; SSH key exchange post-quantum;
+      `feedback-e2e` and `phoenix-load` pass. The user has manually tested the
+      main app. Steps, in order:
+      1. Write and run `make rater-e2e` on prod, modelled on
+         `utils/scripts/feedback_e2e_check.py`: temporary env file with a
+         throwaway Phoenix project, scratch Redis, `INTER_RATER_ENABLED=true`, a
+         small allocation (answers × max ratings = reviewers × sessions) and
+         its own manifest path (never `data/seed_pool.json`). Launch the app
+         with `backend.modules.auth._get_cloudflare_jwks` patched to a test
+         RSA key, so the real Cloudflare JWT check runs on test tokens. Seed a
+         few real questions, then 4 reviewers fetch sessions and submit all six
+         scales with rationales and faults through the UI's endpoint; check
+         history and stats; verify `[inter-rating-N] <scale>` annotations on
+         the original spans, `rater-check` and `citation-check` on the small
+         pool; delete the project
+      2. Switch the prod env to inter-rating mode, patched in place (reference:
+         `~/env.production.before-normal-mode.*` on prod); the user restarts
+      3. Tasks 3.1–3.3a below, then hand to Glen (3.5), then section 4
 - [ ] 3.1 Clear the study project on self-hosted Phoenix: `make seed-reset`
       (deletes `Hansard-Interrating`, which now holds only test traffic, and
-      the manifest; the system key can delete). The v0.4.0 manifest is backed
+      the manifest; needs `PHOENIX_ADMIN_API_KEY`, set on prod). The v0.4.0 manifest is backed
       up at `~/seed_pool_2026-10-29.json`. Confirm `rater-check` then reports
       no manifest
 - [ ] 3.2 `make seed`; Phoenix verification 100/100 LLM and references spans
