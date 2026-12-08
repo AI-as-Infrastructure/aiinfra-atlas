@@ -88,11 +88,18 @@ lists cannot be recovered for comparison.
       first sample of the final prompt wording. On failure, record what failed
       and decide whether to adjust the prompt before 4.2 — do not hand-pick
       answers
-      *2026-12-08, first run: FAIL, 80/100.* 18 answers have a cited
-      quotation found in no listed document (never in another one), 2 have no
-      `[n]`. Undecided whether the model invents or corrects (OCR, Māori
-      spelling) the wording, or the checker misses matches: `make citation-explain`
-      shows each one beside its closest passage
+      *2026-12-08, first run: FAIL, 80/100.* 576 references (5.8 per answer);
+      distinct cited 4.8 per answer (min 0, max 17) of 20; quotations 313
+      verified, 18 not, 102 uncited. 18 answers each had a cited quotation found
+      in no listed document, 2 had no `[n]`. `make citation-explain` showed
+      the quotations it printed were faithful with the source's OCR errors
+      corrected ("IS72" → "1872" at 0.97, "affair." → "affairs" at 0.90).
+      **Checker changed after the first run** (disclose): a quotation also
+      matches when its words and order are the source's and each differing
+      word is an OCR-level misspelling (≤1 edit to 3 letters, ≤2 beyond; at
+      most 1 per 8 words); NFKD folding (Māori = Maori, ½). Accepted
+      corrections are counted and listed by `--explain` for audit. The 2
+      uncited answers fail either way. Re-run pending
 - [ ] 3.3a `make citation-compare BASELINE=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
       Expect 100 identical, and the same off-year count as 3.0. A difference
       means retrieval is not reproducing, which must be understood before 4.2

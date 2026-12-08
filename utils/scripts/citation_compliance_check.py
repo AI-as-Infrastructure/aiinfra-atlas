@@ -23,10 +23,14 @@ Prints counts, and qa_ids with questions for failing answers. Prints only the
 first words of a failing quotation, never whole answers. Reads Phoenix; writes
 nothing. Exits non-zero on any failure.
 
+A quotation also matches when its only differences from the source are
+OCR-level misspellings the model corrected ("IS72" quoted as "1872"); see
+`ocr_corrections`. They are counted, and listed by `--explain`.
+
 `--explain` (`make citation-explain`) prints, for each failing quotation, the
 whole quotation and the closest passage in the documents it cites and in the
-whole list, with a similarity score, to tell a corrected or reworded quotation
-from an invented one. It prints corpus text and quotations, never whole answers.
+whole list, with a similarity score, to tell a reworded quotation from an
+invented one; and every OCR-level correction accepted, for audit. It prints corpus text and quotations, never whole answers.
 
 Usage:
     ENV_FILE=config/.env.production make citation-check
@@ -38,6 +42,7 @@ import argparse
 import asyncio
 import difflib
 import re
+import unicodedata
 import sys
 from pathlib import Path
 
@@ -84,13 +89,59 @@ def expand_cite_numbers(group: str) -> list[int]:
 
 
 def _alnum(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", text.lower())
+    # Decompose first, so "Māori" matches "Maori" and "½" keeps its digits
+    text = unicodedata.normalize("NFKD", text.lower())
+    return re.sub(r"[^a-z0-9]", "", text)
+
+
+def _words(text: str) -> list[str]:
+    return [w for w in (_alnum(t) for t in text.split()) if w]
+
+
+def _edits(a: str, b: str) -> int:
+    """Levenshtein distance."""
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (ca != cb))
+    return row[-1]
+
+
+def ocr_corrections(fragment: str, text: str) -> list[tuple[str, str]] | None:
+    """
+    The fragment word for word in `text`, allowing OCR-level misspellings.
+
+    Hansard OCR has errors ("IS72", "affair."), which a model quoting faithfully
+    silently corrects. A quotation still matches if it has the source's words in
+    the source's order and each differing word is within OCR distance (1 edit up
+    to 3 letters, 2 beyond), at most one per 8 words. Returns the corrections
+    (quoted, source) of the closest match, or None. No word may be added,
+    dropped or moved, so rewording still fails.
+    """
+    q, d = _words(fragment), _words(text)
+    allowed = max(1, len(q) // 8)
+    best = None
+    for i in range(len(d) - len(q) + 1):
+        fixes = []
+        for got, src in zip(q, d[i:i + len(q)]):
+            if got != src:
+                if _edits(got, src) > (1 if max(len(got), len(src)) <= 3 else 2):
+                    break
+                fixes.append((got, src))
+                if len(fixes) > allowed:
+                    break
+        else:
+            if best is None or len(fixes) < len(best):
+                best = fixes
+    return best
 
 
 def check_quotes(answer: str, texts: list[str]) -> dict:
     """Match each cited quotation against the documents it cites."""
     docs = [_alnum(t) for t in texts]
     matched = uncited = 0
+    corrected: list[tuple[str, list[tuple[str, str]]]] = []
     mismatched: list[str] = []
     rejected: list[tuple[str, list[int], str]] = []
     for quote in QUOTE_RE.finditer(answer):
@@ -118,12 +169,24 @@ def check_quotes(answer: str, texts: list[str]) -> dict:
         if all(any(f in docs[n - 1] for n in numbers) for f in fragments):
             matched += 1
             continue
+        parts = [p for p in ELLIPSIS_RE.split(body) if len(_alnum(p)) >= MIN_FRAGMENT]
+        fixes = []
+        for part in parts:
+            found = [c for c in (ocr_corrections(part, texts[n - 1]) for n in numbers) if c is not None]
+            if not found:
+                break
+            fixes += min(found, key=len)
+        else:
+            matched += 1
+            corrected.append((body, fixes))
+            continue
         elsewhere = [i + 1 for i, d in enumerate(docs) if all(f in d for f in fragments)]
         words = " ".join(body.split()[:6])
         where = f"found in [{', '.join(map(str, elsewhere))}]" if elsewhere else "not in any listed document"
         mismatched.append(f'"{words}..." cited {cite_text}, {where}')
         rejected.append((body, numbers, cite_text))
-    return {"matched": matched, "uncited": uncited, "mismatched": mismatched, "rejected": rejected}
+    return {"matched": matched, "uncited": uncited, "mismatched": mismatched,
+            "rejected": rejected, "corrected": corrected}
 
 
 def closest_passage(quote: str, text: str) -> tuple[float, str]:
@@ -219,6 +282,7 @@ async def main() -> int:
         failed = True
 
     compliant = total_refs = quotes_matched = quotes_uncited = quotes_bad = 0
+    corrections = []
     distinct: list[int] = []
     failures = []
     for session in sorted(sessions, key=lambda s: str(s.get("qa_id"))):
@@ -231,6 +295,7 @@ async def main() -> int:
         quotes_matched += result["quotes"]["matched"]
         quotes_uncited += result["quotes"]["uncited"]
         quotes_bad += len(result["quotes"]["mismatched"])
+        corrections += [(session, body, fixes) for body, fixes in result["quotes"]["corrected"]]
         distinct.append(len(result["cited"]))
         if result["problems"]:
             failures.append((session, result["problems"]))
@@ -243,8 +308,14 @@ async def main() -> int:
     if distinct:
         print(f"Distinct cited:   {sum(distinct) / n:.1f} per answer "
               f"(min {min(distinct)}, max {max(distinct)}) of {citation_limit} listed")
-    print(f"Quotations:       {quotes_matched} verified in the cited document, "
+    print(f"Quotations:       {quotes_matched} verified in the cited document "
+          f"({len(corrections)} with OCR-level corrections), "
           f"{quotes_bad} not, {quotes_uncited} with no citation (reported, not failed)")
+    if args.explain and corrections:
+        print("\nOCR-level corrections (quoted <- source), for audit:")
+        for session, body, fixes in corrections:
+            pairs = ", ".join(f"{got} <- {src}" for got, src in fixes)
+            print(f"  {str(session.get('qa_id'))[:8]}  {pairs}   \"{' '.join(body.split()[:8])}...\"")
 
     if failures:
         print(f"\nFAIL — {len(failures)} answer(s):")

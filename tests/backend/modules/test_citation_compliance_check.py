@@ -110,7 +110,7 @@ def test_citation_later_in_clause_is_attached():
 def test_short_scare_quotes_are_ignored():
     r = check.check_answer('The so-called "White Australia" policy was debated [3].', _docs_with(SOURCE))
     assert r["problems"] == []
-    assert r["quotes"] == {"matched": 0, "uncited": 0, "mismatched": [], "rejected": []}
+    assert r["quotes"] == {"matched": 0, "uncited": 0, "mismatched": [], "rejected": [], "corrected": []}
 
 
 def test_uncited_quote_is_counted_not_failed():
@@ -128,16 +128,47 @@ def test_passage_text_prefers_the_full_passage():
     assert check.passage_text({"text": "only text"}) == "only text"
 
 
-def test_explain_shows_closest_passage_for_corrected_quote():
-    # OCR "tbe" silently corrected to "the": rejected, but a near match
-    docs = ["He said that tbe ghost of federation has been laid to rest at last."]
-    answer = 'Members argued "the ghost of federation has been laid" [1].'
+def test_explain_shows_closest_passage_for_reworded_quote():
+    docs = ["He said that the ghost of federation has been laid to rest at last."]
+    answer = 'Members argued "the spectre of federation has been laid" [1].'
     lines = check.explain_quotes(answer, docs)
-    assert lines[0].startswith('quotation: "the ghost of federation has been laid"')
-    assert "closest in [1]" in lines[1] and "tbe ghost of federation" in lines[1]
+    assert lines[0].startswith('quotation: "the spectre of federation has been laid"')
+    assert "closest in [1]" in lines[1] and "the ghost of federation" in lines[1]
     assert float(lines[1].split("(")[1].split(")")[0]) > 0.8
 
 
 def test_explain_is_empty_when_quotes_verify():
     docs = ["the ghost of federation has been laid to rest"]
     assert check.explain_quotes('"the ghost of federation has been" [1]', docs) == []
+
+
+def test_ocr_corrected_quote_verifies_and_is_listed():
+    docs = ["The Imperial Statute of IS72 (on its very forefront) has the charge perpetuated "
+            "that it was by reason of the criminal offences committed upon the Pacific Islanders."]
+    answer = ('He noted "the Imperial Statute of 1872 (on its very forefront) has the charge '
+              'perpetuated" [1].')
+    r = check.check_answer(answer, docs)
+    assert r["problems"] == []
+    assert r["quotes"]["matched"] == 1
+    assert r["quotes"]["corrected"][0][1] == [("1872", "is72")]
+
+
+def test_macron_matches_plain_source():
+    docs = ["Maori matters, Maori lands, and Maori affairs, the European members said"]
+    r = check.check_answer('"Māori matters, Māori lands, and Māori affairs" [1]', docs)
+    assert r["problems"] == [] and r["quotes"]["corrected"] == []
+
+
+def test_reworded_quote_still_fails():
+    docs = ["the ghost of federation has been laid to rest at last by this House"]
+    # a word added, and a word changed beyond OCR distance
+    for quote in ("the ghost of federation has now been laid to rest",
+                  "the spectre of federation has been laid to rest"):
+        r = check.check_answer(f'"{quote}" [1]', docs)
+        assert r["quotes"]["mismatched"], quote
+
+
+def test_too_many_corrections_fail():
+    docs = ["tbe ghost of fedcration has bcen laid to rest"]
+    r = check.check_answer('"the ghost of federation has been laid to rest" [1]', docs)
+    assert r["quotes"]["mismatched"]
