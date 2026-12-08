@@ -88,9 +88,18 @@ lists cannot be recovered for comparison.
       first sample of the final prompt wording. On failure, record what failed
       and decide whether to adjust the prompt before 4.2 — do not hand-pick
       answers
+      *2026-12-08, first run: FAIL, 80/100.* 18 answers have a cited
+      quotation found in no listed document (never in another one), 2 have no
+      `[n]`. Undecided whether the model invents or corrects (OCR, Māori
+      spelling) the wording, or the checker misses matches: `make citation-explain`
+      shows each one beside its closest passage
 - [ ] 3.3a `make citation-compare BASELINE=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
       Expect 100 identical, and the same off-year count as 3.0. A difference
       means retrieval is not reproducing, which must be understood before 4.2
+      *2026-12-08: FAIL.* Off-year control unchanged (2 citations, the same 2
+      passages, 2 prompts); some citation lists differ (counts to record). No
+      retrieval code has changed since v0.4.0. Suspect: torch 2.8→2.10,
+      transformers 5.5→5.10.4, sentence-transformers 5.2→5.6 (`ccc343b`)
 - [ ] 3.4 **Regression, main app** (before Glen): ask several questions in
       the chat view. Every answer shows linked `[n]`; each opens the right
       numbered passage; the list and the view-all modal are numbered to match;

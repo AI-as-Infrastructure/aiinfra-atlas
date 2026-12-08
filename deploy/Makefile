@@ -8,7 +8,7 @@ STACK_NAME ?= atlas-prod
 DOMAIN_NAME ?= atlas.aiinfra.org
 
 # Development Targets
-.PHONY: b f d rater-check rater-load citation-check citation-snapshot citation-compare phoenix-load feedback-e2e rater-e2e
+.PHONY: b f d rater-check rater-load citation-check citation-explain citation-snapshot citation-compare phoenix-load feedback-e2e rater-e2e
 b: ## Start backend development server
 	@./deploy/dev/scripts/start_backend.sh
 
@@ -196,6 +196,11 @@ citation-check: ## Read-only: every pooled answer cites [n] that link, cited quo
 	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
 	@$(resolve_seed_env); \
 		.venv/bin/python utils/scripts/citation_compliance_check.py
+
+citation-explain: ## Read-only: citation-check, plus each failing quotation beside its closest passages
+	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
+	@$(resolve_seed_env); \
+		.venv/bin/python utils/scripts/citation_compliance_check.py --explain
 
 CONTROL_YEAR ?=
 citation-snapshot: ## Record the pool's citation lists to OUT=<file> before a reseed (CONTROL_YEAR=1901 counts off-year dates)

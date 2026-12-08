@@ -110,7 +110,7 @@ def test_citation_later_in_clause_is_attached():
 def test_short_scare_quotes_are_ignored():
     r = check.check_answer('The so-called "White Australia" policy was debated [3].', _docs_with(SOURCE))
     assert r["problems"] == []
-    assert r["quotes"] == {"matched": 0, "uncited": 0, "mismatched": []}
+    assert r["quotes"] == {"matched": 0, "uncited": 0, "mismatched": [], "rejected": []}
 
 
 def test_uncited_quote_is_counted_not_failed():
@@ -126,3 +126,18 @@ def test_passage_text_prefers_the_full_passage():
     c = {"text": "short excerpt", "quote": "short excerpt", "full_content": "short excerpt and the quoted words"}
     assert check.passage_text(c) == "short excerpt and the quoted words"
     assert check.passage_text({"text": "only text"}) == "only text"
+
+
+def test_explain_shows_closest_passage_for_corrected_quote():
+    # OCR "tbe" silently corrected to "the": rejected, but a near match
+    docs = ["He said that tbe ghost of federation has been laid to rest at last."]
+    answer = 'Members argued "the ghost of federation has been laid" [1].'
+    lines = check.explain_quotes(answer, docs)
+    assert lines[0].startswith('quotation: "the ghost of federation has been laid"')
+    assert "closest in [1]" in lines[1] and "tbe ghost of federation" in lines[1]
+    assert float(lines[1].split("(")[1].split(")")[0]) > 0.8
+
+
+def test_explain_is_empty_when_quotes_verify():
+    docs = ["the ghost of federation has been laid to rest"]
+    assert check.explain_quotes('"the ghost of federation has been" [1]', docs) == []

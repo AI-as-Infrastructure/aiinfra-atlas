@@ -23,13 +23,20 @@ Prints counts, and qa_ids with questions for failing answers. Prints only the
 first words of a failing quotation, never whole answers. Reads Phoenix; writes
 nothing. Exits non-zero on any failure.
 
+`--explain` (`make citation-explain`) prints, for each failing quotation, the
+whole quotation and the closest passage in the documents it cites and in the
+whole list, with a similarity score, to tell a corrected or reworded quotation
+from an invented one. It prints corpus text and quotations, never whole answers.
+
 Usage:
     ENV_FILE=config/.env.production make citation-check
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
+import difflib
 import re
 import sys
 from pathlib import Path
@@ -85,6 +92,7 @@ def check_quotes(answer: str, texts: list[str]) -> dict:
     docs = [_alnum(t) for t in texts]
     matched = uncited = 0
     mismatched: list[str] = []
+    rejected: list[tuple[str, list[int], str]] = []
     for quote in QUOTE_RE.finditer(answer):
         body = quote.group(1)
         if len(body.split()) < MIN_QUOTE_WORDS:
@@ -114,7 +122,38 @@ def check_quotes(answer: str, texts: list[str]) -> dict:
         words = " ".join(body.split()[:6])
         where = f"found in [{', '.join(map(str, elsewhere))}]" if elsewhere else "not in any listed document"
         mismatched.append(f'"{words}..." cited {cite_text}, {where}')
-    return {"matched": matched, "uncited": uncited, "mismatched": mismatched}
+        rejected.append((body, numbers, cite_text))
+    return {"matched": matched, "uncited": uncited, "mismatched": mismatched, "rejected": rejected}
+
+
+def closest_passage(quote: str, text: str) -> tuple[float, str]:
+    """The window of `text` most like `quote`, word for word, and its ratio."""
+    norm = lambda w: _alnum(w)  # noqa: E731
+    q = [norm(w) for w in quote.split() if norm(w)]
+    words = text.split()
+    normed = [norm(w) for w in words]
+    best, at = 0.0, 0
+    width = len(q)
+    for i in range(max(1, len(words) - width + 1)):
+        ratio = difflib.SequenceMatcher(None, q, normed[i:i + width], autojunk=False).ratio()
+        if ratio > best:
+            best, at = ratio, i
+    return best, " ".join(words[at:at + width])
+
+
+def explain_quotes(answer: str, texts: list[str]) -> list[str]:
+    """For each quotation check_quotes rejects: the quotation and its nearest passages."""
+    lines = []
+    for body, cited, cite_text in check_quotes(answer, texts)["rejected"]:
+        lines.append(f'quotation: "{" ".join(body.split())}"  cited {cite_text}')
+        for n in cited:
+            ratio, window = closest_passage(body, texts[n - 1])
+            lines.append(f"  closest in [{n}] ({ratio:.2f}): {window}")
+        scored = [(closest_passage(body, t), i + 1) for i, t in enumerate(texts) if i + 1 not in cited]
+        if scored:
+            (ratio, window), n = max(scored)
+            lines.append(f"  closest elsewhere [{n}] ({ratio:.2f}): {window}")
+    return lines
 
 
 def check_answer(answer: str, texts: list[str]) -> dict:
@@ -149,6 +188,10 @@ def _short(text: str, width: int = 88) -> str:
 
 
 async def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--explain", action="store_true",
+                        help="show each failing quotation beside its closest passages")
+    args = parser.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from backend.modules.config import get_citation_limit, get_search_k
     from backend.services.inter_rater_pool import inter_rater_pool
@@ -209,6 +252,11 @@ async def main() -> int:
             print(f"  {session.get('qa_id')}  {_short(session.get('question'))}")
             for problem in problems:
                 print(f"      - {problem}")
+            if args.explain:
+                citations = session.get("citations") or []
+                for line in explain_quotes(str(session.get("answer") or ""),
+                                           [passage_text(c) for c in citations]):
+                    print(f"        {line}")
         failed = True
 
     if failed:
