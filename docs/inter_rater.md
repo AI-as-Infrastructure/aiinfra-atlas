@@ -327,6 +327,19 @@ every seed, and fails if any prompt is missing or serves different passages.
 how a metadata defect carried in the passages (such as #79) is shown to be
 still present. The snapshot holds question text, hashes and dates only.
 
+Retrieval alone gives the same baseline without asking the model, so it can be
+taken before a seed and checked for reproducibility:
+
+```bash
+make retrieval-snapshot OUT=~/retrieval_a.json CONTROL_YEAR=1901
+make retrieval-snapshot OUT=~/retrieval_b.json CONTROL_YEAR=1901
+make citation-compare BASELINE=~/retrieval_a.json CURRENT=~/retrieval_b.json   # two processes agree
+make citation-compare BASELINE=~/retrieval_a.json CONTROL_YEAR=1901            # the seeded pool agrees
+```
+
+Before v0.5.0, `rrf_merge` ordered tied fusion scores by set iteration, which
+varies per process, so citation lists could change on every restart.
+
 ## Analysing the annotations
 
 Not every annotation in a rating carries `rater_id`. Scores and `Fault Rationale`

@@ -8,7 +8,7 @@ STACK_NAME ?= atlas-prod
 DOMAIN_NAME ?= atlas.aiinfra.org
 
 # Development Targets
-.PHONY: b f d rater-check rater-load citation-check citation-explain citation-snapshot citation-compare phoenix-load feedback-e2e rater-e2e
+.PHONY: b f d rater-check rater-load citation-check citation-explain citation-snapshot citation-compare retrieval-snapshot phoenix-load feedback-e2e rater-e2e
 b: ## Start backend development server
 	@./deploy/dev/scripts/start_backend.sh
 
@@ -209,11 +209,17 @@ citation-snapshot: ## Record the pool's citation lists to OUT=<file> before a re
 	@$(resolve_seed_env); \
 		.venv/bin/python utils/scripts/pool_citation_snapshot.py snapshot --out "$(OUT)" $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
 
-citation-compare: ## Compare the pool's citation lists against BASELINE=<file> from citation-snapshot
+citation-compare: ## Compare the pool's citation lists (or CURRENT=<file>) against BASELINE=<file> from citation-snapshot
 	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
 	@if [ -z "$(BASELINE)" ]; then echo "ERROR: set BASELINE=<file>"; exit 1; fi
 	@$(resolve_seed_env); \
-		.venv/bin/python utils/scripts/pool_citation_snapshot.py compare --baseline "$(BASELINE)" $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
+		.venv/bin/python utils/scripts/pool_citation_snapshot.py compare --baseline "$(BASELINE)" $(if $(CURRENT),--current "$(CURRENT)") $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
+
+retrieval-snapshot: ## Record the citation lists retrieval alone gives the seed questions to OUT=<file> (no LLM; run twice and compare)
+	@if [ ! -d ".venv" ]; then echo "ERROR: .venv not found — run setup first"; exit 1; fi
+	@if [ -z "$(OUT)" ]; then echo "ERROR: set OUT=<file>"; exit 1; fi
+	@$(resolve_seed_env); \
+		.venv/bin/python utils/scripts/pool_citation_snapshot.py snapshot --from-retrieval --out "$(OUT)" $(if $(CONTROL_YEAR),--year $(CONTROL_YEAR))
 
 FEEDBACK_PYTHON ?= .venv/bin/python
 feedback-e2e: ## One real answer + feedback through the app, checked in Phoenix (throwaway project, scratch Redis)

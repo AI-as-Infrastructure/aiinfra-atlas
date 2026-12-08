@@ -126,7 +126,20 @@ lists cannot be recovered for comparison.
       common in RRF, so every restart can reorder tied passages and swap which
       passage takes the last places. v0.4.0's order was one such draw and
       cannot be reproduced. Not the dependency upgrade (`ccc343b`), as first
-      suspected
+      suspected. Confirmed locally on the old code: two hash seeds, 3
+      questions, one list reordered
+- [ ] 3.3b Fix and verify (2026-12-08). `rrf_merge` breaks ties by best single
+      rank, then id (`backend/modules/hybrid_search.py`, tests in
+      `test_hybrid_search.py`, one across four hash seeds). `make
+      retrieval-snapshot` (`pool_citation_snapshot.py snapshot
+      --from-retrieval`) records the seed questions' citation lists from
+      retrieval alone, as `query.py` builds them; locally two runs of the fix
+      agree 3/3. On prod, after deploying and restarting:
+      `make retrieval-snapshot OUT=~/retrieval_v0.5.0_a.json CONTROL_YEAR=1901`,
+      the same to `_b`, then `make citation-compare
+      BASELINE=~/retrieval_v0.5.0_a.json CURRENT=~/retrieval_v0.5.0_b.json`.
+      **Bar: 100 identical.** Record the off-year count: the #79 control
+      as v0.5.0 serves it. `proposal.md` Conditions amended
 - [ ] 3.4 **Regression, main app** (before Glen): ask several questions in
       the chat view. Every answer shows linked `[n]`; each opens the right
       numbered passage; the list and the view-all modal are numbered to match;
@@ -147,8 +160,9 @@ lists cannot be recovered for comparison.
 - [ ] 4.3 `make citation-check` on the final pool: 100/100 (every reference
       links, no reference list), or reseed. Record the counts, including the
       reported ones (no `[n]`, unverified quotations, OCR corrections)
-- [ ] 4.3a `make citation-compare` against the 3.0 snapshot: 100 identical, same
-      off-year count. Record both
+- [ ] 4.3a `make citation-compare BASELINE=~/retrieval_v0.5.0_a.json CONTROL_YEAR=1901`:
+      100 identical, off-year count as in 3.3b. Record both. (Was: against
+      the 3.0 v0.4.0 snapshot, which 3.3a showed cannot match)
 - [ ] 4.4 Back up `data/seed_pool.json` alongside the Phoenix export
 - [ ] 4.5 `make rater-check`: BALANCED, 100 of 100 seeded spans, cohort slots
       0 of 20, no annotations

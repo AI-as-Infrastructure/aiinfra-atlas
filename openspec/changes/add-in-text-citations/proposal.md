@@ -107,4 +107,10 @@ Fidelity.
   could lower the quality of what reviewers see.
 - The reseeded pool serves the same passages as v0.4.0. Retrieval is
   unchanged, so it should; `make citation-compare` confirms it, and with it
-  that the #79 defect passages are still served.
+  that the #79 defect passages are still served. *Amended 2026-12-08:* it
+  cannot. Retrieval broke tied fusion scores by per-process set order (fixed
+  in v0.5.0), so v0.4.0's lists were one random draw: the test seed matched 21
+  of 100 identically, 66 reordered, 13 different, while serving the same two
+  #79 passages. The condition is now that the final pool matches two
+  retrieval-only snapshots taken with the fix, which match each other; the
+  #79 count is recorded from them.

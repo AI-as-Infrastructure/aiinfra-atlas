@@ -20,6 +20,16 @@ metadata, not in the answers. This confirms it instead of assuming it.
                              Phoenix project no longer exists (v0.4.0: Phoenix
                              Cloud closed; last good export 2026-11-28).
 
+  snapshot --from-retrieval [--questions FILE]
+                             Build it from retrieval alone, without asking the
+                             model: each seed question through the app's
+                             retriever and citation formatting, in this
+                             process. No LLM calls, nothing written to Phoenix.
+                             Two runs (separate processes) that compare
+                             identical show retrieval is reproducible; the final
+                             pool must then compare identical to them.
+  compare --current FILE     Compare two snapshot files instead of the live pool.
+
 Prompts are matched by question text, since qa_ids change on every seed.
 `--year YYYY` additionally counts citations whose date carries any other year,
 which is how the #79 defect shows (1895 and 1501 in a 1901 corpus).
@@ -34,6 +44,8 @@ Usage:
         --from-backup ~/data_backup/phoenix/2026/11/28/Hansard-Interrating/spans.parquet \
         --manifest ~/seed_pool_2026-10-29.json --out ~/pool_v0.4.0_citations.json --year 1901
     ENV_FILE=config/.env.production make citation-compare BASELINE=~/pool_v0.4.0_citations.json
+    make retrieval-snapshot OUT=~/retrieval_a.json   # twice, then:
+    make citation-compare BASELINE=~/retrieval_a.json CURRENT=~/retrieval_b.json
 """
 
 from __future__ import annotations
@@ -117,6 +129,41 @@ def read_backup(parquet: str, manifest_path: str) -> tuple[str, dict]:
     return f"{manifest.get('project')} (backup {parquet}, manifest {manifest.get('created', '?')})", pool
 
 
+def read_retrieval(questions_file: str) -> tuple[str, dict]:
+    """The citation lists the app would attach, from retrieval alone (query.py's path)."""
+    import os
+    import uuid
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from backend.modules.config import get_citation_limit, get_retriever, get_search_k, initialize_config
+    from backend.modules.document_retrieval import retrieve_documents
+    from backend.modules.manifest_context import get_manifest_document, looks_like_manifest_question
+    from backend.retrievers.hansard_retriever import format_document_for_citation
+
+    initialize_config()
+    data = json.loads(Path(questions_file).expanduser().read_text())
+    questions = data.get("questions") if isinstance(data, dict) else data
+    search_k, citation_limit = get_search_k(), get_citation_limit()
+    pool = {}
+    for i, q in enumerate(questions, 1):
+        key = _question_key(q["question"])
+        if key in pool:
+            raise SystemExit(f"Duplicate question, cannot key by text: {_short(key)}")
+        docs = retrieve_documents(query=q["question"], retriever=get_retriever(), k=search_k,
+                                  corpus_filter=q["corpus_filter"], session_id=str(uuid.uuid4()),
+                                  create_parent_span=False)
+        if looks_like_manifest_question(q["question"]):
+            manifest_doc = get_manifest_document()
+            if manifest_doc is not None:
+                docs = [manifest_doc] + list(docs)
+        pool[key] = [citation_entry(format_document_for_citation(d, n))
+                     for n, d in enumerate(docs[:citation_limit])]
+        print(f"  [{i}/{len(questions)}] {len(pool[key])} passages  {_short(key, 70)}", flush=True)
+    label = (f"retrieval ({questions_file}, SEARCH_K={search_k}, CITATION_LIMIT={citation_limit}, "
+             f"PYTHONHASHSEED={os.getenv('PYTHONHASHSEED', 'random')})")
+    return label, pool
+
+
 async def read_pool() -> tuple[str, dict]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from backend.services.inter_rater_pool import inter_rater_pool
@@ -153,25 +200,35 @@ async def main() -> int:
     snap.add_argument("--out", required=True)
     snap.add_argument("--from-backup", help="parquet export to read instead of Phoenix")
     snap.add_argument("--manifest", help="pool manifest the backup was seeded with")
+    snap.add_argument("--from-retrieval", action="store_true", help="retrieval only, no LLM")
+    snap.add_argument("--questions", default="data/seed_questions.json")
     cmp_ = sub.add_parser("compare")
     cmp_.add_argument("--baseline", required=True)
+    cmp_.add_argument("--current", help="snapshot file to compare instead of the live pool")
     for p in (snap, cmp_):
         p.add_argument("--year", help="Count citations dated in any other year")
     args = parser.parse_args()
 
+    if args.cmd == "snapshot" and args.from_backup and args.from_retrieval:
+        parser.error("--from-backup or --from-retrieval, not both")
+    if args.cmd == "snapshot" and args.out and Path(args.out).expanduser().exists():
+        print(f"Refusing to overwrite {args.out}")
+        return 1
     if getattr(args, "from_backup", None):
         if not args.manifest:
             parser.error("--from-backup needs --manifest")
         project, pool = read_backup(args.from_backup, args.manifest)
+    elif getattr(args, "from_retrieval", False):
+        project, pool = read_retrieval(args.questions)
+    elif getattr(args, "current", None):
+        current_file = json.loads(Path(args.current).expanduser().read_text())
+        project, pool = f"{current_file['project']} ({args.current})", current_file["prompts"]
     else:
         project, pool = await read_pool()
     print(f"Project: {project}, {len(pool)} prompts")
 
     if args.cmd == "snapshot":
         out = Path(args.out).expanduser()
-        if out.exists():
-            print(f"Refusing to overwrite {out}")
-            return 1
         out.write_text(json.dumps({
             "project": project,
             "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

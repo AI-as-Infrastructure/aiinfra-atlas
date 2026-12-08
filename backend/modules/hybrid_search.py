@@ -30,12 +30,15 @@ def rrf_merge(
     l_rank = to_rank_map(lexical)
     all_ids = set(d_rank) | set(l_rank)
 
-    fused: List[Tuple[str, float]] = []
+    fused: List[Tuple[str, float, int]] = []
     for doc_id in all_ids:
         r_dense = d_rank.get(doc_id, 1_000_000)
         r_lex = l_rank.get(doc_id, 1_000_000)
         score = 1.0 / (k + r_dense) + 1.0 / (k + r_lex)
-        fused.append((doc_id, score))
+        fused.append((doc_id, score, min(r_dense, r_lex)))
 
-    fused.sort(key=lambda x: x[1], reverse=True)
-    return [doc_id for doc_id, _ in fused[:top_k]]
+    # RRF ties are common (dense rank 3 alone scores the same as lexical rank 3
+    # alone). Break them by best single rank, then id: set order varies with
+    # each process's hash seed, which made retrieval differ between restarts.
+    fused.sort(key=lambda x: (-x[1], x[2], x[0]))
+    return [doc_id for doc_id, _, _ in fused[:top_k]]
