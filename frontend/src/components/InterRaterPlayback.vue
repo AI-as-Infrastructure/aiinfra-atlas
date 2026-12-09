@@ -419,7 +419,7 @@
         <section class="modal-card-body" v-if="selectedCitation">
           <div class="citation-details">
             <div class="citation-content">
-              <p class="citation-text">{{ getCitationText(selectedCitation) }}</p>
+              <p class="citation-text">{{ getCitationContent(selectedCitation) }}</p>
             </div>
             
             <div class="citation-metadata">
@@ -485,7 +485,7 @@
                 <span class="citation-index">[{{ n }}]</span>
               </div>
               <div class="citation-content">
-                <p>{{ getCitationText(citation) }}</p>
+                <p class="citation-full">{{ getCitationContent(citation) }}</p>
               </div>
               <div class="citation-metadata">
                 <p v-if="citation.retrieval_id || citation.source_id || citation.source || citation.metadata?.source"><strong>Retrieval ID:</strong> {{ citation.retrieval_id || citation.source_id || citation.source || citation.metadata?.source }}</p>
@@ -560,7 +560,13 @@ function getCitationLabel(citation) {
   return "Source"
 }
 
-// Function to get citation text (for tooltip and modal display)
+// Full chunk for the modals; the hover card keeps the short preview
+function getCitationContent(citation) {
+  if (!citation) return "No content available"
+  return citation.full_content || citation.content || citation.metadata?.content || getCitationText(citation)
+}
+
+// Short preview for the hover card
 function getCitationText(citation) {
   if (!citation) return "View citation"
   
@@ -857,6 +863,7 @@ export default {
       renderMarkdown,
       getCitationLabel,
       getCitationText,
+      getCitationContent,
       selectedCitation,
       showAllCitations,
       hoveredCitation,
@@ -1151,6 +1158,11 @@ export default {
 /* Modal Styling */
 .citation-details {
   max-width: 100%;
+}
+
+.citation-text,
+.citation-full {
+  white-space: pre-wrap;
 }
 
 .citation-text {
