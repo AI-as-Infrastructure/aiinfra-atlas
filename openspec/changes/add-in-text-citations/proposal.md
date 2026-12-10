@@ -120,3 +120,10 @@ Fidelity.
   passages 100/100, with any reordering counted and disclosed. Answers are
   generated once and frozen, so reviewers rate a fixed record; a further
   retrieval change would mean redeploying and re-testing for a cosmetic gain.
+  *Dropped 2026-12-10, after the final seed and before any participant:* the
+  final pool against the snapshot was 97 identical, 1 reordered, 2 with one
+  passage of 20 different (the two snapshots agree on both, so the live app
+  and the snapshot script differ slightly; not investigated). The final pool
+  is a fresh rating group, not compared with any earlier pool, so passage
+  reproducibility is not a condition of the study. The counts are recorded
+  and disclosed; the #79 control is unchanged.

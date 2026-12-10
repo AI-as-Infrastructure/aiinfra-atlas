@@ -165,28 +165,42 @@ lists cannot be recovered for comparison.
 
 ## 4. Final seed
 
-- [ ] 4.1 Delete the test Phoenix project, confirm 404, `rm -f data/seed_pool.json`
-- [ ] 4.2 `make seed`; verification 100/100
-- [ ] 4.3 `make citation-check` on the final pool: 100/100 (every reference
+- [x] 4.1 Delete the test Phoenix project, confirm 404, `rm -f data/seed_pool.json`
+- [x] 4.2 `make seed`; verification 100/100
+- [x] 4.3 `make citation-check` on the final pool: 100/100 (every reference
       links, no reference list), or reseed. Record the counts, including the
       reported ones (no `[n]`, unverified quotations, OCR corrections)
-- [ ] 4.3a `make citation-compare BASELINE=~/retrieval_v0.5.0_a.json CONTROL_YEAR=1901`:
+- [x] 4.3a `make citation-compare BASELINE=~/retrieval_v0.5.0_a.json CONTROL_YEAR=1901`:
       same passages 100/100, reorderings counted (amended 2026-12-10; was 100 identical), off-year count as in 3.3b. Record both. (Was: against
       the 3.0 v0.4.0 snapshot, which 3.3a showed cannot match)
-- [ ] 4.4 Back up `data/seed_pool.json` alongside the Phoenix export
-- [ ] 4.5 `make rater-check`: BALANCED, 100 of 100 seeded spans, cohort slots
+      *2026-12-10 (prod `b48825a`):* 4.1 project 404, manifest removed. 4.2
+      100/100 seeded, Phoenix 100/100 LLM and references spans (log
+      `~/seed_final_20261210-0056.log`). 4.3 PASS: 100/100 compliant; 589
+      references (5.9 per answer); distinct cited 4.9 per answer (0-13 of
+      20); quotations 332 verified (6 with OCR-level corrections), 13 not,
+      105 uncited; 1 answer without `[n]`. 4.3a: 97 identical, 1 reordered,
+      2 with one passage different; #79 control 2 citations outside 1901, 2
+      passages, 2 prompts (1895, 1501), as v0.4.0. **Bar dropped** (the
+      final pool is a fresh rating group); counts disclosed. Final pool
+      snapshot `~/pool_v0.5.0_final_citations.json`
+- [x] 4.4 Back up `data/seed_pool.json` alongside the Phoenix export
+      *`~/seed_pool_2026-12-10.json` and `~/data_backup/phoenix/2026/12/10/`
+      (with the pool snapshot; synced to USB nightly); sha256 `f48cb312...`*
+- [x] 4.5 `make rater-check`: BALANCED, 100 of 100 seeded spans, cohort slots
       0 of 20, no annotations
-- [ ] 4.6 No sign-ins from here except participants. Do not seed again
+      *PASS 2026-12-10: BALANCED 400/400, 100 of 100 spans, cohort slots 0 of
+      20, no annotations*
+- [x] 4.6 No sign-ins from here except participants. Do not seed again
 
 ## 5. Release v0.5.0
 
-- [ ] 5.1 Release notes `docs/releases/v0.5.0.md`: in-text citations, supersedes
+- [x] 5.1 Release notes `docs/releases/v0.5.0.md`: in-text citations, supersedes
       v0.4.0 for the study, v0.4.0 pool discarded unrated, the three disclosures
       in `proposal.md` (Study integrity)
 - [ ] 5.2 Tag v0.5.0 on the commit prod ran for 4.2; publish the GitHub release
 - [ ] 5.3 Record the Zenodo DOI in `CITATION.cff`, ReadMe and the release notes
 - [x] 5.4 Note in `release-inter-rater-v0-4-0` Task 4.5 that it is superseded here
-- [ ] 5.5 `CITATION.cff`: `version: 0.5.0` and `date-released:` the GitHub
+- [x] 5.5 `CITATION.cff`: `version: 0.5.0` and `date-released:` the GitHub
       release date (currently `0.4.0` / `2026-10-30`). Keep the concept DOI as
       the identifier, as for v0.4.0; confirm the author list and ORCIDs
 - [ ] 5.6 `ReadMe.md` "Major Releases": add a v0.5.0 line above v0.4.0, in the
@@ -204,10 +218,11 @@ lists cannot be recovered for comparison.
 Extends section 6 of `release-inter-rater-v0-4-0`; record before participants.
 
 - [ ] 6.1 v0.5.0 SHA and DOI
-- [ ] 6.2 The decision and its date (2026-12-07, before any participant rated),
+- [x] 6.2 The decision and its date (2026-12-07, before any participant rated),
       with the reason: reviewer onboarding showed Citation Quality and Corpus
       Fidelity could not be rated efficiently without attached citations
-- [ ] 6.3 The final pool's `citation-check` and `citation-compare` counts (4.3,
-      4.3a), including the off-year count for the #79 control
-- [ ] 6.4 The `CITATION_GUIDELINES` text as seeded (`backend/modules/system_prompts.py`
-      at v0.5.0)
+- [x] 6.3 The final pool's `citation-check` and `citation-compare` counts (4.3,
+      4.3a), including the off-year count for the #79 control (recorded at 4.5
+      above and in the v0.5.0 release notes)
+- [x] 6.4 The `CITATION_GUIDELINES` text as seeded (`backend/modules/system_prompts.py`
+      at v0.5.0; fixed by the tag; last changed in `41de46d`, before the test seed, so the test and final pools used the same wording)

@@ -32,8 +32,8 @@ keywords:
   - inter-rater reliability
   - evaluation framework
 license: MIT
-version: 0.4.0
-date-released: "2026-10-30"
+version: 0.5.0
+date-released: "2026-12-10"
 identifiers:
   - type: doi
     value: 10.5281/zenodo.17204351
