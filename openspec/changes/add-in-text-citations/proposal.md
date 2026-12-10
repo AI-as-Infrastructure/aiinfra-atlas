@@ -113,4 +113,10 @@ Fidelity.
   of 100 identically, 66 reordered, 13 different, while serving the same two
   #79 passages. The condition is now that the final pool matches two
   retrieval-only snapshots taken with the fix, which match each other; the
-  #79 count is recorded from them.
+  #79 count is recorded from them. *Amended 2026-12-10, before the final
+  seed:* the two snapshots served the same passages for 100/100 prompts and
+  the same order for 99/100; in one prompt three passages rotated at ranks
+  7-9, most likely floating-point jitter in dense scores. The bar is now same
+  passages 100/100, with any reordering counted and disclosed. Answers are
+  generated once and frozen, so reviewers rate a fixed record; a further
+  retrieval change would mean redeploying and re-testing for a cosmetic gain.

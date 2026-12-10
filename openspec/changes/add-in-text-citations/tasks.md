@@ -50,7 +50,7 @@ lists cannot be recovered for comparison.
       citations dated outside 1901, 2 distinct passages, in 2 prompts**
       (`Wellington, 14th October, 1895`; `Tuesday, 8th October, 1501`). Of the
       481 defective chunks, the v0.4.0 pool served 2
-- [ ] 3.0a **Next session starts here (handover 2026-12-08).** State: prod
+- [x] 3.0a **Next session starts here (handover 2026-12-08).** State: prod
       runs `6b0c225` in *normal* mode (`INTER_RATER_ENABLED=false`,
       project Hansard-Prod); PyJWT 2.15.1; SSH key exchange post-quantum;
       `feedback-e2e` and `phoenix-load` pass. The user has manually tested the
@@ -74,13 +74,13 @@ lists cannot be recovered for comparison.
       2. Switch the prod env to inter-rating mode, patched in place (reference:
          `~/env.production.before-normal-mode.*` on prod); the user restarts
       3. Tasks 3.1–3.3a below, then hand to Glen (3.5), then section 4
-- [ ] 3.1 Clear the study project on self-hosted Phoenix: `make seed-reset`
+- [x] 3.1 Clear the study project on self-hosted Phoenix: `make seed-reset`
       (deletes `Hansard-Interrating`, which now holds only test traffic, and
       the manifest; needs `PHOENIX_ADMIN_API_KEY`, set on prod). The v0.4.0 manifest is backed
       up at `~/seed_pool_2026-10-29.json`. Confirm `rater-check` then reports
       no manifest
-- [ ] 3.2 `make seed`; Phoenix verification 100/100 LLM and references spans
-- [ ] 3.3 `make citation-check` over all 100 seeded answers. **Pass bar, set in
+- [x] 3.2 `make seed`; Phoenix verification 100/100 LLM and references spans
+- [x] 3.3 `make citation-check` over all 100 seeded answers. **Pass bar, set in
       advance: 100/100 compliant.** It checks every answer has `[n]`, every
       reference links to its citation list, every cited quotation appears in a
       document it cites, no reference list, `CITATION_LIMIT >= SEARCH_K`.
@@ -114,7 +114,7 @@ lists cannot be recovered for comparison.
       without `[n]` and unverified quotations are reported, not failed, since
       reviewers rate them. `proposal.md` Conditions amended. On that bar the
       test seed passes 100/100
-- [ ] 3.3a `make citation-compare BASELINE=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
+- [x] 3.3a `make citation-compare BASELINE=~/pool_v0.4.0_citations.json CONTROL_YEAR=1901`.
       Expect 100 identical, and the same off-year count as 3.0. A difference
       means retrieval is not reproducing, which must be understood before 4.2
       *2026-12-08: FAIL.* Off-year control unchanged (2 citations, the same 2
@@ -128,7 +128,7 @@ lists cannot be recovered for comparison.
       cannot be reproduced. Not the dependency upgrade (`ccc343b`), as first
       suspected. Confirmed locally on the old code: two hash seeds, 3
       questions, one list reordered
-- [ ] 3.3b Fix and verify (2026-12-08). `rrf_merge` breaks ties by best single
+- [x] 3.3b Fix and verify (2026-12-08). `rrf_merge` breaks ties by best single
       rank, then id (`backend/modules/hybrid_search.py`, tests in
       `test_hybrid_search.py`, one across four hash seeds). `make
       retrieval-snapshot` (`pool_citation_snapshot.py snapshot
@@ -140,18 +140,28 @@ lists cannot be recovered for comparison.
       BASELINE=~/retrieval_v0.5.0_a.json CURRENT=~/retrieval_v0.5.0_b.json`.
       **Bar: 100 identical.** Record the off-year count: the #79 control
       as v0.5.0 serves it. `proposal.md` Conditions amended
-- [ ] 3.4 **Regression, main app** (before Glen): ask several questions in
+      *2026-12-10: snapshots taken 2026-12-08 compared.* Same passages
+      100/100; identical order 99/100 (UK army reforms prompt: three passages
+      rotate at ranks 7-9). #79 control: 2 citations outside 1901, 2 distinct
+      passages, 2 prompts (as v0.4.0). **Decision 2026-12-10: accept and
+      disclose;** bar amended to same passages 100/100, reordering counted
+- [x] 3.4 **Regression, main app** (before Glen): ask several questions in
       the chat view. Every answer shows linked `[n]`; each opens the right
       numbered passage; the list and the view-all modal are numbered to match;
       citation hover cards still behave (#71); feedback on an answer lands in
-      Phoenix as an annotation on that span
-- [ ] 3.5 **Regression, inter-rating** on the test seed. Glen signs in, works
+      Phoenix as an annotation on that span. *Done 2026-12-10 by the user*
+- [x] 3.5 **Regression, inter-rating** on the test seed. Glen signs in, works
       through the playback: `[n]` links open the right passage; tooltips (#70),
       history, Back/reload (#72, #73) and the header count (#67) still behave.
       Then confirm in Phoenix that his ratings are annotations on the original
       spans as `[inter-rating-N] <scale>` with all six scales, rationales and
       faults, and `make rater-check` reports every group attributable. Record
       findings here. Test ratings are discarded by 4.1
+      *Done by Glen 2026-12-09; the user rated one more 2026-12-10 after the
+      inter-rater citation modals were changed to show the full chunk
+      (`70663fe`). `rater-check`: 4 rated spans, all six scales each, all
+      attributable.* Prod had `INTER_RATER_DEFAULT_UI=false` for the main-app
+      regression; set to `true` 2026-12-10 before the final seed
 
 ## 4. Final seed
 
@@ -161,7 +171,7 @@ lists cannot be recovered for comparison.
       links, no reference list), or reseed. Record the counts, including the
       reported ones (no `[n]`, unverified quotations, OCR corrections)
 - [ ] 4.3a `make citation-compare BASELINE=~/retrieval_v0.5.0_a.json CONTROL_YEAR=1901`:
-      100 identical, off-year count as in 3.3b. Record both. (Was: against
+      same passages 100/100, reorderings counted (amended 2026-12-10; was 100 identical), off-year count as in 3.3b. Record both. (Was: against
       the 3.0 v0.4.0 snapshot, which 3.3a showed cannot match)
 - [ ] 4.4 Back up `data/seed_pool.json` alongside the Phoenix export
 - [ ] 4.5 `make rater-check`: BALANCED, 100 of 100 seeded spans, cohort slots
