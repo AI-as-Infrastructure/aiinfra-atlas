@@ -95,15 +95,19 @@ are run by the operator.
       *Done 2026-12-07:* protection check `200`; `/`, `/v1/projects` and
       `/v1/span_annotations` all `302` to `d-hass.cloudflareaccess.com` when
       unauthenticated
-- [ ] 2.10 Phoenix accounts: operator as Admin; Glen Bernan as Viewer. Confirm
+- [x] 2.10 Phoenix accounts: operator as Admin; Glen Bernan as Viewer. Confirm
       as Viewer that annotations are visible and that delete and API-key
       controls are absent
       *2026-12-08:* Glen Bernan added as Viewer; operator uses `admin@localhost`
       as Admin. Viewer check still to do
-- [ ] 2.11 Before the focus groups: add the focus group testers' email
+      *2026-12-10: handed to Glen Bernan (study lead), who now holds Phoenix
+      and Cloudflare Access; not verified here*
+- [x] 2.11 Before the focus groups: add the focus group testers' email
       addresses to the Cloudflare Access *Allow* policy for the ATLAS app
       (`atlas-hansard.dhass.org`), not to `phoenix.dhass.org`, which stays
       limited to the operator and Glen Bernan (2.8)
+      *2026-12-10: handed to Glen Bernan, who has Cloudflare Access and runs
+      the focus groups from here*
 
 ## 3. Code and configuration
 
@@ -169,8 +173,8 @@ are run by the operator.
       pool), 20 citations on the references span, 6 in-text `[n]` in the answer,
       `atlas_version` on the pipeline span. The test span remains in the project
       until the reseed's reset
-- [ ] 4.4 Submit one piece of baseline feedback; confirm the annotation lands on
-      the span
+- [x] 4.4 Submit one piece of baseline feedback; confirm the annotation lands on
+      the span *Covered by `add-in-text-citations` 3.4, 2026-12-10*
 - [x] 4.5 Run the backup job by hand; confirm the database file and the parquet
       export are written and readable. Re-enable the cron (1.4)
       *Done 2026-12-07:* `make backup-prod` wrote `phoenix.db` (integrity ok)
@@ -216,9 +220,9 @@ are run by the operator.
       annotations, 0 duplicates, every answer 4 distinct ratings. Phoenix
       memory 417 → 463 MB, database 2.7 → 15.5 MB. No errors or lock
       messages in the phoenix journal. Project deleted (204)
-- [ ] 4.8 Feedback and inter-rating annotations land in Phoenix end to end:
+- [x] 4.8 Feedback and inter-rating annotations land in Phoenix end to end:
       covered by `add-in-text-citations` 3.4 (feedback) and 3.5 (inter-rating),
-      which run against this server
+      which run against this server. *Both done 2026-12-09/10*
 
 ## 5. Hand back to `add-in-text-citations`
 

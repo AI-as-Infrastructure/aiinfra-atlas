@@ -2,139 +2,117 @@
 
 ## Purpose
 Phoenix Arize integration for LLM observability and telemetry, using spaces-based architecture for organizational isolation.
+
 ## Requirements
-### Requirement: Phoenix Space Configuration
-The system SHALL support Phoenix spaces-based architecture for cloud telemetry integration. The AIINFRA project uses the `aiinfra` space containing all ATLAS variants (Hansard, Darwin, future variants).
 
-#### Scenario: Core Telemetry with AIINFRA Space Configuration
-- **GIVEN** AIINFRA project is configured with `PHOENIX_SPACE_ID=aiinfra` and `PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/aiinfra"`
-- **WHEN** system initializes telemetry in `backend/telemetry/core.py`
-- **THEN** OTEL traces endpoint is constructed as `https://app.phoenix.arize.com/s/aiinfra/v1/traces`
-- **AND** all telemetry traces are sent to the `aiinfra` space
-- **AND** traces appear in Phoenix Cloud under `aiinfra` space
+### Requirement: Self-Hosted Phoenix Server
+The system SHALL use a Phoenix server run on the production host from the
+application's own virtualenv, at the same pinned `arize-phoenix` version the
+backend imports, with its data stored in a dedicated directory on that host.
 
-#### Scenario: Backup with Space Configuration
-- **GIVEN** user has configured `PHOENIX_SPACE_ID=aiinfra`
-- **WHEN** backup script initializes Phoenix client
-- **THEN** client connects to `https://app.phoenix.arize.com/s/aiinfra`
-- **AND** spans are retrieved from correct Phoenix space
-- **AND** backup data matches Phoenix UI for that space
+#### Scenario: Server and client versions match
+- **GIVEN** the backend imports `phoenix` from the application virtualenv
+- **WHEN** the Phoenix service starts
+- **THEN** it SHALL run from the same virtualenv and package version
 
-#### Scenario: Finding AIINFRA Space in Phoenix UI
-- **GIVEN** user is logged into Phoenix Cloud with access to AIINFRA space
-- **WHEN** user navigates to projects view
-- **THEN** URL structure is `https://app.phoenix.arize.com/s/aiinfra/projects`
-- **AND** all ATLAS projects (Hansard, Darwin variants) are visible within this space
+#### Scenario: Application requires Phoenix
+- **GIVEN** the Phoenix service is not running
+- **WHEN** the application services start
+- **THEN** systemd SHALL start Phoenix first, and SHALL NOT start the
+  application if Phoenix fails to start
 
-### Requirement: Consistent Space Configuration
-The system SHALL use consistent space configuration across telemetry and backup functionality. All ATLAS variants (Hansard, Darwin) SHALL use the same `aiinfra` space.
+### Requirement: Phoenix Access Control
+The Phoenix server SHALL accept network connections only from the host itself,
+SHALL require authentication, and SHALL be reachable from outside the host only
+through a Cloudflare tunnel route covered by an Access application for that
+exact hostname, whose policy names individual approved people.
 
-#### Scenario: Unified AIINFRA Space Configuration
-- **GIVEN** all ATLAS environments are configured with `PHOENIX_SPACE_ID=aiinfra`
-- **WHEN** both telemetry and backup systems initialize across Hansard and Darwin codebases
-- **THEN** all components use the `aiinfra` space identifier
-- **AND** all traces and backups connect to the same Phoenix space
-- **AND** configuration is DRY across ATLAS variants
+#### Scenario: Direct connection refused
+- **WHEN** a client outside the host connects to any Phoenix port, HTTP or gRPC
+- **THEN** the connection SHALL fail
 
-#### Scenario: Configuration Validation
-- **GIVEN** telemetry is enabled
-- **WHEN** system initializes Phoenix integration
-- **THEN** system validates `PHOENIX_COLLECTOR_ENDPOINT` includes space path
-- **AND** system logs warning if using non-space endpoint format
+#### Scenario: Approved person explores data
+- **GIVEN** a person named in the Access policy with a Phoenix Viewer account
+- **WHEN** they open the Phoenix hostname
+- **THEN** they SHALL authenticate to Cloudflare Access and then to Phoenix
+- **AND** SHALL be able to read traces and annotations
+- **AND** SHALL NOT be able to modify or delete data or create API keys
 
-### Requirement: Phoenix OTEL Trace Export Endpoint
-The Phoenix telemetry collector endpoint SHALL use space-based URL structure with explicit `PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/aiinfra"` (AIINFRA project space).
+#### Scenario: Person not in the policy
+- **WHEN** anyone not named in the Access policy requests the Phoenix hostname,
+  on any path including the REST API
+- **THEN** Cloudflare Access SHALL refuse them before the request reaches Phoenix
 
-#### Scenario: OTEL Trace Export to Space
-- **GIVEN** `PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/aiinfra"` is configured
-- **WHEN** `backend/telemetry/core.py:134` constructs trace endpoint
-- **THEN** endpoint is `https://app.phoenix.arize.com/s/aiinfra/v1/traces`
-- **AND** traces export to correct space
-- **AND** traces appear in correct Phoenix space project
+#### Scenario: Coverage verified
+- **WHEN** the operator checks the Phoenix hostname
+- **THEN** `https://<hostname>/.well-known/cloudflare-access-protected-resource/`
+  SHALL return `200`
+- **AND** a `404` SHALL be treated as a misconfiguration to fix before any
+  participant data is collected
 
-#### Scenario: Multi-Variant Project Isolation
-- **GIVEN** ATLAS-Hansard uses `PHOENIX_PROJECT_NAME=ATLAS-Hansard-Dev` in `aiinfra` space
-- **AND** ATLAS-Darwin uses `PHOENIX_PROJECT_NAME=ATLAS-Darwin-Dev` in same `aiinfra` space
-- **WHEN** traces are exported from each variant
-- **THEN** Hansard traces go to `ATLAS-Hansard-Dev` project
-- **AND** Darwin traces go to `ATLAS-Darwin-Dev` project
-- **AND** both projects are visible within single `aiinfra` space
-- **AND** variants can be compared side-by-side in Phoenix UI
+### Requirement: Single Phoenix Endpoint Setting
+`PHOENIX_COLLECTOR_ENDPOINT` SHALL be the only Phoenix location setting, used by
+telemetry export, REST calls, the span client, the backup job and every
+utility script. No component SHALL default to a hosted Phoenix URL.
 
-### Requirement: Phoenix Client Initialization
-Phoenix client in backup script SHALL initialize with space-based URL defaulting to `https://app.phoenix.arize.com/s/aiinfra`.
+#### Scenario: Endpoint unset
+- **GIVEN** `PHOENIX_COLLECTOR_ENDPOINT` is not set
+- **WHEN** a component that needs Phoenix initialises
+- **THEN** it SHALL fail with an error naming the setting
+- **AND** SHALL NOT fall back to another URL
 
-#### Scenario: Backup Client Initialization with Space
-- **GIVEN** `PHOENIX_SPACE_ID=aiinfra` is configured
-- **WHEN** `utils/scripts/phoenix_backup_prod.py` initializes client
-- **THEN** base URL is constructed as `https://app.phoenix.arize.com/s/aiinfra`
-- **AND** Phoenix client connects to correct space
-- **AND** backup retrieves data from user's space project
+#### Scenario: Trace export
+- **GIVEN** `PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006`
+- **WHEN** telemetry initialises
+- **THEN** traces SHALL export to `http://127.0.0.1:6006/v1/traces`
 
-#### Scenario: Backup Client Fallback to Collector Endpoint
-- **GIVEN** `PHOENIX_SPACE_ID` is not set
-- **AND** `PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com/s/myspace"` is configured
-- **WHEN** backup script initializes
-- **THEN** script uses collector endpoint base URL for backup client
-- **AND** backup connects to correct space
+### Requirement: Phoenix Data Backup
+The Phoenix database SHALL be backed up nightly as a consistent file copy, in
+addition to the API export of spans with merged annotations, into the same
+dated backup folder.
 
-### Requirement: Phoenix API Calls
-All Phoenix REST API calls SHALL use space-based URL structure.
+#### Scenario: Nightly backup
+- **WHEN** the nightly backup runs
+- **THEN** it SHALL write an online copy of the Phoenix database file
+- **AND** SHALL write the parquet export of each project in
+  `PHOENIX_PROJECT_BACKUPS`
 
-#### Scenario: Annotation API with Space
-- **GIVEN** `PHOENIX_COLLECTOR_ENDPOINT` includes space path
-- **WHEN** system queries span annotations via `phoenix_client.py:412`
-- **THEN** API endpoint is `{phoenix_endpoint}/v1/projects/{project}/span_annotations`
-- **AND** endpoint includes space in URL path
-- **AND** annotations are retrieved from correct space
+#### Scenario: Restore
+- **GIVEN** the Phoenix data directory is lost
+- **WHEN** an operator restores the latest database copy and restarts Phoenix
+- **THEN** spans and annotations SHALL be as of that backup
 
-#### Scenario: Feedback Submission with Space
-- **GIVEN** user submits feedback annotation
-- **WHEN** `feedback.py:224` sends annotation to Phoenix
-- **THEN** annotation is sent to space-based API endpoint
-- **AND** annotation appears in correct Phoenix space project
-- **AND** annotation is associated with correct span
+### Requirement: Phoenix API Calls to the Configured Endpoint
+All Phoenix REST API calls SHALL use `PHOENIX_COLLECTOR_ENDPOINT` as their base
+URL and SHALL authenticate with `Authorization: Bearer {PHOENIX_API_KEY}`.
 
-### Requirement: Clear Error Messages for Configuration Issues
-The system SHALL provide actionable warnings for legacy configuration.
+#### Scenario: Annotation API
+- **GIVEN** `PHOENIX_COLLECTOR_ENDPOINT` is configured
+- **WHEN** the system queries span annotations
+- **THEN** the endpoint SHALL be `{PHOENIX_COLLECTOR_ENDPOINT}/v1/projects/{project}/span_annotations`
 
-#### Scenario: Legacy Endpoint Warning
-- **GIVEN** user has configured `PHOENIX_COLLECTOR_ENDPOINT="https://app.phoenix.arize.com"` (no space)
-- **WHEN** Phoenix integration initializes
-- **THEN** system logs warning: "Phoenix endpoint does not include space path - traces may go to legacy space"
-- **AND** system logs recommendation: "Update PHOENIX_COLLECTOR_ENDPOINT to include space: https://app.phoenix.arize.com/s/{your-space}"
+#### Scenario: Feedback Submission
+- **GIVEN** a user submits feedback
+- **WHEN** the annotation is sent to Phoenix
+- **THEN** it SHALL be posted to `{PHOENIX_COLLECTOR_ENDPOINT}/v1/span_annotations`
+- **AND** SHALL be associated with the correct span
 
-### Requirement: Zero Data Loss During Migration
-Migration SHALL not cause loss of telemetry data or feedback annotations.
+#### Scenario: Project deletion
+- **GIVEN** the configured key is a system key
+- **WHEN** `make seed-reset` deletes a project
+- **THEN** the deletion SHALL succeed through the API
 
-#### Scenario: Safe Migration Without Service Disruption
-- **GIVEN** user updates configuration to include space path
-- **WHEN** services restart with new configuration
-- **THEN** new telemetry exports to new space successfully
-- **AND** feedback annotations continue to be collected
-- **AND** no traces are lost during transition
+### Requirement: Fail-Closed Phoenix Configuration Errors
+The system SHALL fail with an actionable error when Phoenix configuration is
+missing or Phoenix is unreachable, rather than degrade silently.
 
-#### Scenario: Rollback Support
-- **GIVEN** migration encounters issues
-- **WHEN** user reverts configuration
-- **THEN** system falls back to previous configuration
-- **AND** telemetry continues flowing
-- **AND** no data is lost during rollback
+#### Scenario: Missing endpoint
+- **GIVEN** `PHOENIX_COLLECTOR_ENDPOINT` is unset
+- **WHEN** the application starts
+- **THEN** it SHALL log an error naming the setting and the expected local value
 
-### Requirement: Performance Unchanged
-Space-based URL structure SHALL not impact telemetry or backup performance.
-
-#### Scenario: Trace Export Performance
-- **GIVEN** system uses space-based URLs
-- **WHEN** telemetry traces are exported during normal operation
-- **THEN** export latency is comparable to previous configuration
-- **AND** throughput is not degraded
-- **AND** batch processing works as before
-
-#### Scenario: Backup Performance
-- **GIVEN** backup uses space-based client
-- **WHEN** backup script runs
-- **THEN** backup completion time is comparable to previous configuration
-- **AND** data retrieval speed is maintained
-- **AND** no timeout issues occur
-
+#### Scenario: Phoenix unreachable
+- **GIVEN** the Phoenix server is down
+- **WHEN** inter-rating or feedback needs it
+- **THEN** the request SHALL fail closed with an error naming Phoenix
+- **AND** answers SHALL still stream, since trace export is asynchronous
