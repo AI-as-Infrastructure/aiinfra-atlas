@@ -6,7 +6,7 @@ ATLAS: Analysis and Testing of Language Models for Archival Systems is a test ha
 ## Major Releases
 All versions: https://doi.org/10.5281/zenodo.17204351. Cite the version DOI for the release you ran.
 
-v0.5.0: https://github.com/AI-as-Infrastructure/aiinfra-atlas/releases/tag/v0.5.0 | DOI to follow from Zenodo.
+v0.5.0: https://github.com/AI-as-Infrastructure/aiinfra-atlas/releases/tag/v0.5.0 | https://doi.org/10.5281/zenodo.25029377.
 
 v0.4.0: https://github.com/AI-as-Infrastructure/aiinfra-atlas/releases/tag/v0.4.0 | https://doi.org/10.5281/zenodo.23783223.
 

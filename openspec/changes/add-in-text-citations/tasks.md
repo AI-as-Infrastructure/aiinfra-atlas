@@ -35,7 +35,8 @@ lists cannot be recovered for comparison.
 
 ## 2. Deploy
 
-- [ ] 2.1 Deploy `main` to prod; confirm an organic answer carries linked `[n]`
+- [x] 2.1 Deploy `main` to prod; confirm an organic answer carries linked `[n]`
+      *Covered by 3.4 (main-app regression on prod, 2026-12-10)*
 - [x] 2.2 (2026-12-08, by the user) Patch `ATLAS_VERSION` in place on prod to `Hansard 0.5.0` (never copy
       the env file over). Before any seeding: it stamps every seeded span
 
@@ -197,13 +198,13 @@ lists cannot be recovered for comparison.
 - [x] 5.1 Release notes `docs/releases/v0.5.0.md`: in-text citations, supersedes
       v0.4.0 for the study, v0.4.0 pool discarded unrated, the three disclosures
       in `proposal.md` (Study integrity)
-- [ ] 5.2 Tag v0.5.0 on the commit prod ran for 4.2; publish the GitHub release
-- [ ] 5.3 Record the Zenodo DOI in `CITATION.cff`, ReadMe and the release notes
+- [x] 5.2 Tag v0.5.0 on the commit prod ran for 4.2; publish the GitHub release
+- [x] 5.3 Record the Zenodo DOI in `CITATION.cff`, ReadMe and the release notes
 - [x] 5.4 Note in `release-inter-rater-v0-4-0` Task 4.5 that it is superseded here
 - [x] 5.5 `CITATION.cff`: `version: 0.5.0` and `date-released:` the GitHub
       release date (currently `0.4.0` / `2026-10-30`). Keep the concept DOI as
       the identifier, as for v0.4.0; confirm the author list and ORCIDs
-- [ ] 5.6 `ReadMe.md` "Major Releases": add a v0.5.0 line above v0.4.0, in the
+- [x] 5.6 `ReadMe.md` "Major Releases": add a v0.5.0 line above v0.4.0, in the
       same form — release URL and version DOI
 - [ ] 5.7 Archive the OpenSpec changes, once each one's remaining tasks are done:
       `update-phoenix-self-hosted` and `add-in-text-citations` after the
@@ -217,7 +218,8 @@ lists cannot be recovered for comparison.
 
 Extends section 6 of `release-inter-rater-v0-4-0`; record before participants.
 
-- [ ] 6.1 v0.5.0 SHA and DOI
+- [x] 6.1 v0.5.0 SHA and DOI: tag on `c5a845f` (prod ran `b48825a` for the seed; the
+      difference is docs only), DOI 10.5281/zenodo.25029377, published 2026-12-10
 - [x] 6.2 The decision and its date (2026-12-07, before any participant rated),
       with the reason: reviewer onboarding showed Citation Quality and Corpus
       Fidelity could not be rated efficiently without attached citations

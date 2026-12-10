@@ -42,6 +42,9 @@ identifiers:
       its own version DOI, listed in ReadMe.md under "Major Releases"; cite that
       one for the version you ran.
   - type: doi
+    value: 10.5281/zenodo.25029377
+    description: Zenodo archive of the v0.5.0 release
+  - type: doi
     value: 10.5281/zenodo.23783223
     description: Zenodo archive of the v0.4.0 release
 # Authorship reflects project contribution, not commit counts: the git history
