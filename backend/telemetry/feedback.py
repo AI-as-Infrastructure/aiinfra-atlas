@@ -663,11 +663,15 @@ async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str =
                     "score": 1,  # Binary presence of fault
                     "explanation": f"User identified fault: {fault_type.replace('_', ' ')}"
                 },
-                "metadata": {"qa_id": qa_id, "fault_type": fault_type} if qa_id else {"fault_type": fault_type}
+                "metadata": {**get_annotation_metadata(), "fault_type": fault_type}
             })
     
     # Add additional comments annotation if present (for Extended feedback)
     if "additional_comments" in feedback_data and feedback_data["additional_comments"]:
+        additional_comments_metadata = get_annotation_metadata()
+        # Keep "extended" for baseline submissions without clobbering "inter_rater"
+        if not is_inter_rater:
+            additional_comments_metadata["feedback_type"] = "extended"
         annotation_data.append({
             "id": f"{annotation_id}_additional_comments",
             "name": get_annotation_name("Additional Comments", inter_rater_number),
@@ -678,7 +682,7 @@ async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str =
                 "score": None,
                 "explanation": feedback_data["additional_comments"]
             },
-            "metadata": {"qa_id": qa_id, "feedback_type": "extended"} if qa_id else {"feedback_type": "extended"}
+            "metadata": additional_comments_metadata
         })
     
     # Add fault rationale annotation if present
@@ -721,7 +725,7 @@ async def submit_span_annotation(span_id: str, feedback_data: dict, qa_id: str =
                     "score": None,
                     "explanation": feedback_data[field_name]
                 },
-                "metadata": {"qa_id": qa_id} if qa_id else {}
+                "metadata": get_annotation_metadata()
             })
 
     # Note: We don't need to add feedback_text here as it's already handled above as user_comment
