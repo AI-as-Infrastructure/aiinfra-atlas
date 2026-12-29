@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend-tests:
+    name: Backend Tests (Python 3.10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            config/requirements.lock
+            config/requirements-test.txt
+
+      - name: Install Python 3.10 and lightweight test dependencies
+        # Constrain to config/requirements.lock so CI uses exact production
+        # pins while omitting heavy ML/corpus-build packages (torch,
+        # transformers, sentence-transformers, chromadb) not needed by tests/.
+        run: |
+          uv venv --python 3.10 .venv
+          uv pip install --python .venv \
+            -c config/requirements.lock \
+            --index-strategy unsafe-best-match \
+            -r config/requirements-test.txt \
+            fastapi \
+            pydantic \
+            python-dotenv \
+            "PyJWT[crypto]" \
+            requests \
+            redis \
+            slowapi \
+            pandas \
+            numpy \
+            opentelemetry-sdk \
+            opentelemetry-exporter-otlp \
+            arize-phoenix \
+            arize-phoenix-client \
+            arize-phoenix-otel \
+            openinference-instrumentation-langchain \
+            rank-bm25 \
+            tiktoken \
+            langchain-core \
+            langchain-community \
+            langchain-openai \
+            langchain-anthropic \
+            langchain-aws \
+            langchain-google-genai \
+            langchain-huggingface
+
+      - name: Run pytest suite
+        # Deselect the 6 stale tests in test_phoenix_inter_rater_async.py
+        # tracked in #78 (removed PhoenixAPIClient.get_inter_rater_count and
+        # frozen requirements.lock during focus-group study).
+        run: >-
+          .venv/bin/python -m pytest
+          -k "not TestPhoenixInterRaterCountAsync and not test_concurrent_calls_dont_block"
+
+  frontend-build:
+    name: Frontend Build (Node 22.14.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build

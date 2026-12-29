@@ -9,9 +9,29 @@ import os
 import sys
 from pathlib import Path
 
-# Add backend directory to Python path for imports
-backend_path = Path(__file__).parent.parent / 'backend'
-sys.path.insert(0, str(backend_path))
+# Add repo root and backend directory to Python path so both `pytest` and
+# `python -m pytest` resolve `backend.*` and `utils.*` cleanly.
+repo_root = Path(__file__).resolve().parent.parent
+backend_path = repo_root / "backend"
+for path_str in (str(backend_path), str(repo_root)):
+    if path_str not in sys.path:
+        sys.path.insert(0, path_str)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_process_env():
+    """Snapshot and restore os.environ around every test (#77).
+
+    Prevents imports that call load_dotenv(..., override=True) (such as
+    backend.app loading config/.env.development) from leaking ENVIRONMENT,
+    PHOENIX_PROJECT_NAME, INTER_RATER_PROJECT, or REDIS_URL into later tests.
+    """
+    snapshot = os.environ.copy()
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(snapshot)
 
 
 @pytest.fixture

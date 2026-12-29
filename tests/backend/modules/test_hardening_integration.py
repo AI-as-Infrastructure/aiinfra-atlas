@@ -8,17 +8,16 @@ as specified in OpenSpec change: harden-cloudflare-deployment
 Uses httpx TestClient against the FastAPI app with mocked backends.
 """
 
-import pytest
 import os
-import time
-from unittest.mock import patch, MagicMock, Mock
+from unittest.mock import MagicMock, patch
 
-# Set required env vars BEFORE importing the app
-os.environ.setdefault("ENVIRONMENT", "development")
+import pytest
 
-# We need a .env.development file to exist - check and skip if not
-_env_path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "config", ".env.development")
-_env_exists = os.path.exists(os.path.normpath(_env_path))
+_ENV_DEV_PATH = os.path.normpath(
+    os.path.join(
+        os.path.dirname(__file__), "..", "..", "..", "config", ".env.development"
+    )
+)
 
 
 @pytest.fixture
@@ -38,12 +37,37 @@ def mock_config():
 
 
 @pytest.fixture
-def test_client(mock_telemetry, mock_config):
+def app_instance(monkeypatch, mock_telemetry, mock_config):
+    """Import FastAPI app with isolated environment and mocked backend startup."""
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("TELEMETRY_ENABLED", "false")
+    monkeypatch.setenv("CORS_ORIGINS", "https://localhost,https://127.0.0.1")
+
+    if os.path.exists(_ENV_DEV_PATH):
+        from backend.app import app
+
+        return app
+
+    real_exists = os.path.exists
+
+    def _fake_exists(path):
+        if os.path.normpath(str(path)) == _ENV_DEV_PATH:
+            return True
+        return real_exists(path)
+
+    with patch("os.path.exists", side_effect=_fake_exists), \
+         patch("dotenv.load_dotenv", return_value=True):
+        from backend.app import app
+
+    return app
+
+
+@pytest.fixture
+def test_client(app_instance):
     """Create a test client for the FastAPI app."""
-    # Must import after env is set
     from httpx import ASGITransport, AsyncClient
-    from backend.app import app
-    transport = ASGITransport(app=app)
+
+    transport = ASGITransport(app=app_instance)
     return AsyncClient(transport=transport, base_url="http://test")
 
 
@@ -124,12 +148,10 @@ class TestRateLimitConfig:
 class TestCorsConfiguration:
     """Verify CORS is configured with restricted methods and headers."""
 
-    def test_cors_methods_restricted(self):
+    def test_cors_methods_restricted(self, app_instance):
         """CORS allows only GET, POST, OPTIONS (not PUT, DELETE, PATCH)."""
-        from backend.app import app
-
         cors_middleware = None
-        for middleware in app.user_middleware:
+        for middleware in app_instance.user_middleware:
             if hasattr(middleware, 'cls') and middleware.cls.__name__ == 'CORSMiddleware':
                 cors_middleware = middleware
                 break
@@ -144,12 +166,10 @@ class TestCorsConfiguration:
         assert "DELETE" not in allowed_methods
         assert "PATCH" not in allowed_methods
 
-    def test_cors_headers_explicit(self):
+    def test_cors_headers_explicit(self, app_instance):
         """CORS allows only explicitly listed headers."""
-        from backend.app import app
-
         cors_middleware = None
-        for middleware in app.user_middleware:
+        for middleware in app_instance.user_middleware:
             if hasattr(middleware, 'cls') and middleware.cls.__name__ == 'CORSMiddleware':
                 cors_middleware = middleware
                 break
@@ -284,8 +304,12 @@ class TestErrorMessageSanitisation:
 
         from backend.modules.llm import create_llm
 
-        with pytest.raises(ValueError) as exc_info:
-            create_llm(provider="ANTHROPIC", model_name="test")
+        with patch(
+            "backend.modules.llm.get_llm_config",
+            return_value={"provider": None, "model": None},
+        ):
+            with pytest.raises(ValueError) as exc_info:
+                create_llm(provider="ANTHROPIC", model_name="test")
 
         error_msg = str(exc_info.value)
         assert "ANTHROPIC_API_KEY" not in error_msg
@@ -295,8 +319,12 @@ class TestErrorMessageSanitisation:
         """Unknown provider error doesn't list supported providers."""
         from backend.modules.llm import create_llm
 
-        with pytest.raises(ValueError) as exc_info:
-            create_llm(provider="BADPROVIDER", model_name="test")
+        with patch(
+            "backend.modules.llm.get_llm_config",
+            return_value={"provider": None, "model": None},
+        ):
+            with pytest.raises(ValueError) as exc_info:
+                create_llm(provider="BADPROVIDER", model_name="test")
 
         error_msg = str(exc_info.value)
         assert "BADPROVIDER" not in error_msg
