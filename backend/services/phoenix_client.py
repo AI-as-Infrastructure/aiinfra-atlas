@@ -10,11 +10,11 @@ Spans with no baseline ("original") feedback are still eligible — seeded
 sessions for focus group testing intentionally have no baseline ratings.
 """
 
+import asyncio
 import logging
 from typing import Dict, List, Any, Optional
 from datetime import datetime, timedelta
 import os
-from phoenix import Client
 
 logger = logging.getLogger(__name__)
 
@@ -148,13 +148,14 @@ class PhoenixAPIClient:
             # Server-side filter: only fetch generation response LLM spans
             filter_expr = "name == 'com.atlas.rag.generation.response' and span_kind == 'LLM'"
 
-            spans_df = self.client.get_spans_dataframe(
+            spans_df = await asyncio.to_thread(
+                self.client.get_spans_dataframe,
                 filter_expr,
                 project_name=self.project_name,
                 start_time=start_date,
                 end_time=end_date,
                 limit=SPAN_QUERY_LIMIT,
-                timeout=30
+                timeout=30,
             )
             _require_complete(spans_df, "generation")
 
@@ -224,7 +225,9 @@ class PhoenixAPIClient:
 
             # Fetch REFERENCES spans to populate citations (stored separately from LLM spans)
             if include_citations:
-                citations_by_qa_id = self._fetch_citations_by_qa_id(start_date, end_date)
+                citations_by_qa_id = await asyncio.to_thread(
+                    self._fetch_citations_by_qa_id, start_date, end_date
+                )
                 if citations_by_qa_id:
                     for session in feedback_spans:
                         if not session['citations']:
@@ -370,10 +373,11 @@ class PhoenixAPIClient:
             return None
 
         try:
-            spans_df = self.client.get_spans_dataframe(
+            spans_df = await asyncio.to_thread(
+                self.client.get_spans_dataframe,
                 project_name=self.project_name,
                 filter_condition=f"span_id == '{span_id}'",
-                timeout=30
+                timeout=30,
             )
             if spans_df.empty:
                 return None

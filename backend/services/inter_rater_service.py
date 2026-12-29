@@ -5,11 +5,14 @@ This module provides functionality for managing inter-rater reliability sessions
 retrieving sessions for rating, and managing the inter-rater workflow.
 """
 
+import asyncio
+from contextlib import asynccontextmanager
 import logging
 import os
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
 import hashlib
+from weakref import WeakKeyDictionary
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +71,7 @@ class InterRaterService:
         # expensive part of an allocation and returns the same pool for everyone.
         self._pool_cache = {}
         self._pool_cache_timeout = 60  # 1 minute
+        self._pool_locks: WeakKeyDictionary = WeakKeyDictionary()
 
         # Stats cache
         self._stats_cache = {}
@@ -212,6 +216,41 @@ class InterRaterService:
         )
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+    def _get_cached_pool(
+        self, cache_key: str
+    ) -> Optional[tuple[List[Dict[str, Any]], Optional[str], str]]:
+        """Return a fresh cached pool entry if present and within TTL."""
+        cached = self._pool_cache.get(cache_key)
+        if (
+            cached
+            and (datetime.now().timestamp() - cached["timestamp"])
+            < self._pool_cache_timeout
+        ):
+            return cached["sessions"], cached["fingerprint"], cached["snapshot_id"]
+        return None
+
+    @asynccontextmanager
+    async def _pool_fetch_lock(self, cache_key: str):
+        """Serialize concurrent cold-cache fetches per event loop and cache key."""
+        loop = asyncio.get_running_loop()
+        locks_by_loop = getattr(self, "_pool_locks", None)
+        if locks_by_loop is None:
+            locks_by_loop = WeakKeyDictionary()
+            self._pool_locks = locks_by_loop
+        loop_locks = locks_by_loop.setdefault(loop, {})
+        entry = loop_locks.get(cache_key)
+        if entry is None:
+            entry = [asyncio.Lock(), 0]
+            loop_locks[cache_key] = entry
+        entry[1] += 1
+        try:
+            async with entry[0]:
+                yield
+        finally:
+            entry[1] -= 1
+            if entry[1] == 0 and loop_locks.get(cache_key) is entry:
+                del loop_locks[cache_key]
+
     async def _get_pool(
         self,
         include_citations: bool,
@@ -236,62 +275,65 @@ class InterRaterService:
         from .inter_rater_pool import inter_rater_pool
 
         cache_key = f"pool_{self.project_name}_{include_citations}"
-        cached = self._pool_cache.get(cache_key)
-        if (
-            not force_refresh
-            and cached
-            and (datetime.now().timestamp() - cached['timestamp']) < self._pool_cache_timeout
-        ):
-            return cached['sessions'], cached['fingerprint'], cached['snapshot_id']
+        if not force_refresh:
+            cached = self._get_cached_pool(cache_key)
+            if cached is not None:
+                return cached
 
-        # Fetched without exclude_user_id so one pool serves every reviewer;
-        # per-user exclusion is applied by the caller.
-        #
-        # A study pool is defined by its manifest, not by age or recency: it
-        # must stay complete however long after seeding the session runs, and
-        # however much organic traffic lands in the same project. So in study
-        # mode the window opens at seeding and nothing is truncated before
-        # restriction. Ad-hoc mode keeps the bounded recent query.
-        manifest = inter_rater_pool.load()
-        if manifest is not None:
-            query = {"limit": None, "since": self._seeding_window_start(manifest)}
-        else:
-            query = {"limit": self.sessions_per_user * 10}
-        sessions = await phoenix_client.query_spans_for_inter_rating(
-            exclude_user_id=None,
-            include_citations=include_citations,
-            keep_author_id=True,
-            **query,
-        )
-        # Restriction and fingerprinting deliberately share one manifest
-        # snapshot. Calling restrict() and fingerprint() separately leaves a
-        # re-seed race between the two reads even if the resulting values are
-        # subsequently cached together.
-        sessions, fingerprint = inter_rater_pool.restrict_with_fingerprint(sessions)
-        self._validate_study_capacity(sessions, fingerprint)
+        async with self._pool_fetch_lock(cache_key):
+            if not force_refresh:
+                cached = self._get_cached_pool(cache_key)
+                if cached is not None:
+                    return cached
 
-        snapshot_id = self._allocation_snapshot_id(sessions)
-        self._pool_cache[cache_key] = {
-            'sessions': sessions,
-            'fingerprint': fingerprint,
-            'snapshot_id': snapshot_id,
-            'timestamp': datetime.now().timestamp(),
-        }
-        if publish_shared:
-            try:
-                from .inter_rater_pool_snapshot import inter_rater_pool_snapshot_registry
+            # Fetched without exclude_user_id so one pool serves every reviewer;
+            # per-user exclusion is applied by the caller.
+            #
+            # A study pool is defined by its manifest, not by age or recency: it
+            # must stay complete however long after seeding the session runs, and
+            # however much organic traffic lands in the same project. So in study
+            # mode the window opens at seeding and nothing is truncated before
+            # restriction. Ad-hoc mode keeps the bounded recent query.
+            manifest = inter_rater_pool.load()
+            if manifest is not None:
+                query = {"limit": None, "since": self._seeding_window_start(manifest)}
+            else:
+                query = {"limit": self.sessions_per_user * 10}
+            sessions = await phoenix_client.query_spans_for_inter_rating(
+                exclude_user_id=None,
+                include_citations=include_citations,
+                keep_author_id=True,
+                **query,
+            )
+            # Restriction and fingerprinting deliberately share one manifest
+            # snapshot. Calling restrict() and fingerprint() separately leaves a
+            # re-seed race between the two reads even if the resulting values are
+            # subsequently cached together.
+            sessions, fingerprint = inter_rater_pool.restrict_with_fingerprint(sessions)
+            self._validate_study_capacity(sessions, fingerprint)
 
-                await inter_rater_pool_snapshot_registry.publish(
-                    self.project_name,
-                    snapshot_id,
-                    [session["span_id"] for session in sessions if session.get("span_id")],
-                )
-            except Exception as error:
-                logger.warning(
-                    "Could not publish shared inter-rater pool snapshot: "
-                    f"{type(error).__name__}"
-                )
-        return sessions, fingerprint, snapshot_id
+            snapshot_id = self._allocation_snapshot_id(sessions)
+            self._pool_cache[cache_key] = {
+                'sessions': sessions,
+                'fingerprint': fingerprint,
+                'snapshot_id': snapshot_id,
+                'timestamp': datetime.now().timestamp(),
+            }
+            if publish_shared:
+                try:
+                    from .inter_rater_pool_snapshot import inter_rater_pool_snapshot_registry
+
+                    await inter_rater_pool_snapshot_registry.publish(
+                        self.project_name,
+                        snapshot_id,
+                        [session["span_id"] for session in sessions if session.get("span_id")],
+                    )
+                except Exception as error:
+                    logger.warning(
+                        "Could not publish shared inter-rater pool snapshot: "
+                        f"{type(error).__name__}"
+                    )
+            return sessions, fingerprint, snapshot_id
 
     @staticmethod
     def _seeding_window_start(manifest: Dict[str, Any]) -> datetime:
